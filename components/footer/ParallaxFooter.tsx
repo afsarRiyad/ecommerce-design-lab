@@ -22,6 +22,7 @@ const COLUMNS: Array<{ title: string; links: FooterLink[] }> = [
     title: "Help",
     links: [
       { label: "Your cart", href: "/cart" },
+      { label: "Wishlist", href: "/wishlist" },
       { label: "Checkout", href: "/checkout" },
       { label: "Ask the AI", action: "ai" },
       { label: "About us", href: "/about" },

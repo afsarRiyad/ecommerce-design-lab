@@ -13,6 +13,7 @@ export default function CartPage() {
   const setQty = useCart((s) => s.setQty);
   const removeItem = useCart((s) => s.removeItem);
   const pushToast = useUI((s) => s.pushToast);
+  const hydrated = useUI((s) => s.hydrated);
 
   const subtotal = cartSubtotal(items);
   const shipping = shippingFor(subtotal);
@@ -48,7 +49,13 @@ export default function CartPage() {
         </Link>
       </div>
 
-      {items.length === 0 ? (
+      {!hydrated ? (
+        <div className="mt-10" aria-busy="true">
+          <div className="h-4 w-40 rounded skeleton" />
+          <div className="mt-6 h-28 w-full rounded-2xl skeleton" />
+          <div className="mt-4 h-28 w-full rounded-2xl skeleton" />
+        </div>
+      ) : items.length === 0 ? (
         <div className="mt-10 flex flex-col items-center justify-center rounded-3xl border border-dashed border-ink/20 px-6 py-20 text-center">
           <span className="grid h-16 w-16 place-items-center rounded-full bg-mint text-green-800">
             <ShoppingBag className="h-7 w-7" aria-hidden />

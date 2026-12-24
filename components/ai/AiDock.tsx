@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowUp, RotateCcw, Sparkles, X } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowUp, RotateCcw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { getProduct } from "@/data/products";
 import { money } from "@/lib/format";
@@ -10,6 +10,7 @@ import { SPRING_PANEL } from "@/lib/motion";
 import { suggestLocal, type AiItem } from "@/lib/ai-local";
 import { useUI } from "@/lib/store";
 import { useDismiss } from "@/lib/useBodyLock";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 
 interface Message {
   id: number;
@@ -156,10 +157,12 @@ export default function AiDock() {
             style={{ borderRadius: 9999 }}
             whileHover={reduce ? undefined : { scale: 1.06 }}
             whileTap={reduce ? undefined : { scale: 0.95 }}
-            className="pointer-events-auto fixed bottom-5 right-5 z-[70] grid h-14 w-14 place-items-center bg-lime text-green-950 shadow-[0_16px_36px_-12px_rgba(4,18,11,0.55)]"
+            className="pointer-events-auto fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] right-4 z-[70] grid h-14 w-14 place-items-center bg-lime text-green-950 shadow-[0_16px_36px_-12px_rgba(4,18,11,0.55)] sm:bottom-5 sm:right-5"
           >
             <motion.span layoutId="ai-spark" transition={spring} className="grid place-items-center">
-              <Sparkles className="h-6 w-6" aria-hidden />
+              <span aria-hidden className="font-display text-[17px] leading-none tracking-[0.08em]">
+                AI
+              </span>
             </motion.span>
           </motion.button>
         )}
@@ -175,7 +178,9 @@ export default function AiDock() {
             aria-label="AI kit builder"
             transition={spring}
             style={{ borderRadius: 28 }}
-            className="on-dark pointer-events-auto fixed bottom-0 right-0 z-[70] flex h-[92svh] w-full flex-col overflow-hidden bg-lime text-paper shadow-[0_30px_80px_-20px_rgba(4,18,11,0.65)] sm:bottom-5 sm:right-5 sm:h-[min(640px,calc(100svh-2.5rem))] sm:w-[430px]"
+            // Phones: a bottom sheet that covers about half the screen, so the page stays readable
+            // behind it. Desktop keeps the floating 430px panel in the corner.
+            className="on-dark pointer-events-auto fixed inset-x-0 bottom-0 z-[70] flex h-[54svh] w-full flex-col overflow-hidden bg-lime text-paper shadow-[0_-20px_60px_-20px_rgba(4,18,11,0.65)] sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[min(640px,calc(100svh-2.5rem))] sm:w-[430px] sm:rounded-[28px] sm:shadow-[0_30px_80px_-20px_rgba(4,18,11,0.65)]"
           >
             <motion.div
               aria-hidden
@@ -186,17 +191,23 @@ export default function AiDock() {
             />
 
             <div className="relative z-10 flex h-full min-h-0 flex-col">
-              <div className="flex items-start gap-3 border-b border-paper/10 px-4 py-4">
+              {/* Grab handle: phone-only cue that this is a sheet you can dismiss */}
+              <div aria-hidden className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-paper/30 sm:hidden" />
+              <div className="flex shrink-0 items-start gap-3 border-b border-paper/10 px-4 py-3 sm:py-4">
                 <motion.span
                   layoutId="ai-spark"
                   transition={spring}
                   className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lime text-green-950"
                 >
-                  <Sparkles className="h-5 w-5" aria-hidden />
+                  <span aria-hidden className="font-display text-[15px] leading-none tracking-[0.08em]">
+                    AI
+                  </span>
                 </motion.span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-display text-xl leading-none tracking-wide">Kit builder</p>
-                  <p className="mt-1 text-sm text-paper/80">Builds a kit from this store only, inside your budget.</p>
+                  <p className="font-display text-lg leading-none tracking-wide sm:text-xl">Kit builder</p>
+                  <p className="mt-1 hidden text-sm text-paper/80 sm:block">
+                    Builds a kit from this store only, inside your budget.
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -208,7 +219,14 @@ export default function AiDock() {
                 </button>
               </div>
 
-              <div ref={bodyRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
+              <div className="relative min-h-0 flex-1">
+                {/* Soft fade at the top so a scrolled message list dissolves under the header
+                    instead of being sliced mid-line. */}
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-0 top-0 z-10 h-6 bg-gradient-to-b from-green-900 to-transparent"
+                />
+                <div ref={bodyRef} className="h-full space-y-4 overflow-y-auto overscroll-contain px-4 py-4">
                 {messages.length === 0 && (
                   <div className="space-y-4">
                     <div className="max-w-[92%] rounded-2xl rounded-tl-md border border-paper/10 bg-green-800 px-4 py-3 text-sm leading-relaxed text-paper">
@@ -328,9 +346,10 @@ export default function AiDock() {
                     Building your kit…
                   </div>
                 )}
+                </div>
               </div>
 
-              <div className="border-t border-paper/10 px-4 py-3">
+              <div className="shrink-0 border-t border-paper/10 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
                 {messages.length > 0 && (
                   <button
                     type="button"

@@ -5,6 +5,9 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
+  // Mobile browser bars hide/show while scrolling, which fires resize and makes ScrollTrigger refresh
+  // (recalculating pins mid-scroll = visible jumps). Ignore vertical-only resizes on touch devices.
+  ScrollTrigger.config({ ignoreMobileResize: true });
 }
 
 export const MOTION_OK = "(prefers-reduced-motion: no-preference)";

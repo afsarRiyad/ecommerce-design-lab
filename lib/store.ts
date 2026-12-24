@@ -100,19 +100,53 @@ export const useCart = create<CartState>()(
       name: "apexfit-cart",
       version: 1,
       storage: createJSONStorage(() => localStorage),
+      // Read localStorage only after mount so the first client render matches the server HTML
+      // (otherwise a returning visitor with a saved bag gets a hydration mismatch).
+      skipHydration: true,
+      partialize: (s) => ({ items: s.items }),
+    }
+  )
+);
+
+/** Saved products, kept in localStorage. Hydration is skipped and triggered after mount (see MotionProvider). */
+interface WishlistState {
+  items: string[];
+  toggle: (slug: string) => void;
+  remove: (slug: string) => void;
+  clear: () => void;
+}
+
+export const useWishlist = create<WishlistState>()(
+  persist(
+    (set, get) => ({
+      items: [],
+      toggle: (slug) =>
+        set({
+          items: get().items.includes(slug) ? get().items.filter((s) => s !== slug) : [...get().items, slug],
+        }),
+      remove: (slug) => set({ items: get().items.filter((s) => s !== slug) }),
+      clear: () => set({ items: [] }),
+    }),
+    {
+      name: "apexfit-wishlist",
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      skipHydration: true,
       partialize: (s) => ({ items: s.items }),
     }
   )
 );
 
 interface UIState {
+  /** True once the persisted bag has been read from localStorage on the client. */
+  hydrated: boolean;
+  setHydrated: () => void;
   cartOpen: boolean;
   aiOpen: boolean;
   menuOpen: boolean;
   searchOpen: boolean;
   confirm: { lines: ConfirmLine[]; title?: string } | null;
   quickView: string | null;
-  wishlist: string[];
   toasts: ToastItem[];
   island: { id: number; text: string } | null;
   bump: number;
@@ -127,7 +161,6 @@ interface UIState {
   closeConfirm: () => void;
   openQuickView: (slug: string) => void;
   closeQuickView: () => void;
-  toggleWishlist: (slug: string) => void;
   pushToast: (toast: Omit<ToastItem, "id">) => number;
   dismissToast: (id: number) => void;
   setIsland: (text: string) => void;
@@ -139,13 +172,14 @@ let islandId = 0;
 const toastTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 export const useUI = create<UIState>()((set, get) => ({
+  hydrated: false,
+  setHydrated: () => set({ hydrated: true }),
   cartOpen: false,
   aiOpen: false,
   menuOpen: false,
   searchOpen: false,
   confirm: null,
   quickView: null,
-  wishlist: [],
   toasts: [],
   island: null,
   bump: 0,
@@ -160,12 +194,6 @@ export const useUI = create<UIState>()((set, get) => ({
   closeConfirm: () => set({ confirm: null }),
   openQuickView: (slug) => set({ quickView: slug, menuOpen: false, searchOpen: false }),
   closeQuickView: () => set({ quickView: null }),
-  toggleWishlist: (slug) =>
-    set({
-      wishlist: get().wishlist.includes(slug)
-        ? get().wishlist.filter((s) => s !== slug)
-        : [...get().wishlist, slug],
-    }),
   pushToast: (toast) => {
     const id = ++toastId;
     set({ toasts: [...get().toasts.slice(-2), { ...toast, id }] });

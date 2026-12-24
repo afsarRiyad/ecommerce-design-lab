@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getProduct } from "@/data/products";
@@ -13,6 +13,7 @@ import { gsap, MOTION_OK, ScrollTrigger } from "@/lib/gsap";
 import { useUI } from "@/lib/store";
 import { useDismiss } from "@/lib/useBodyLock";
 import Reveal from "@/components/ui/Reveal";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 
 const TOTAL = wardrobeItems.length;
 

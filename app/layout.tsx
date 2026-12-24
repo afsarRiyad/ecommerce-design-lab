@@ -39,7 +39,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${anton.variable} ${instrument.variable} ${jetbrains.variable}`}>
+    // suppressHydrationWarning: the inline head script adds `dark` / color-scheme to <html> before React hydrates.
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${inter.variable} ${anton.variable} ${instrument.variable} ${jetbrains.variable}`}
+    >
       <head>
         {/* Apply the saved theme before first paint so dark mode never flashes light. */}
         <script

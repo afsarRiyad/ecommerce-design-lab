@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Theme colours as RGB triplets: Tailwind reads them (tailwind.config.ts) and `html.dark` flips them. */
+/* Theme colours as RGB triplets, Tailwind reads them (tailwind.config.ts) and `html.dark` flips them. */
 :root {
   --green-950: 4 18 11;
   --green-900: 7 34 23;
@@ -17,7 +17,7 @@
   --white: 255 255 255;
 }
 
-/* Dark mode: ink text and borders flip to light, white cards become deep green surfaces. */
+/* Dark mode ink text and borders flip to light, white cards become deep green surfaces. */
 html.dark {
   color-scheme: dark;
   --ink: 244 245 239;
@@ -64,7 +64,7 @@ html.dark {
   }
 }
 
-/* ---------- Dark mode overrides (theme flips live in html.dark variables; these remap light-only utilities) ---------- */
+/*Dark mode overrides (theme flips live in html.dark variables; these remap light-only utilities)  */
 html.dark input::placeholder,
 html.dark textarea::placeholder {
   color: rgb(244 245 239 / 0.6);
@@ -145,12 +145,50 @@ html.dark [class~="hover:bg-lime"]:hover,
 html.dark [class~="focus-visible:bg-lime"]:focus-visible {
   color: rgb(var(--green-950));
 }
+/* Open nav toggle in dark mode: lime ring + a small glow underneath so it reads as "open" against the dark pill. */
+html.dark [data-nav-toggle][aria-expanded="true"] {
+  border-color: rgb(var(--lime) / 0.55);
+  color: rgb(var(--lime));
+  box-shadow: 0 12px 22px -8px rgb(var(--lime) / 0.6), 0 0 0 4px rgb(var(--lime) / 0.12);
+}
 /* Mint and lime surfaces stay light, so their ink text stays dark in both themes. */
 html.dark :is(.bg-mint, .bg-lime) .text-ink {
   color: #0a1a12;
 }
 html.dark :is(.bg-mint, .bg-lime) [class*="text-ink/"] {
   color: rgb(10 26 18 / 0.8);
+}
+
+/* Open menu button: a soft glow spills out from under the button so the "open" state reads
+   even when the dark panel behind it blends in. Pointer events pass through the glow box. */
+.nav-toggle::after {
+  content: "";
+  position: absolute;
+  inset: auto 2px calc(-1.5rem - 1px);
+  height: 1.75rem;
+  pointer-events: none;
+  background: radial-gradient(50% 62% at 50% 42%, rgb(163 230 53 / 0.42), transparent 74%);
+  filter: blur(8px);
+  opacity: 0;
+  transform: translateY(-6px) scaleX(1.25);
+  transition: opacity 0.3s ease-out;
+}
+
+.nav-toggle[data-nav-open="true"] {
+  border-color: rgb(4 18 11 / 0.25);
+  background-color: rgb(4 18 11 / 0.06);
+}
+
+.nav-toggle[data-nav-open="true"]::after {
+  opacity: 1;
+}
+
+/* Dark mode: the panel behind the button is near-black, so the glow shifts to the lime accent
+   and stays small — just enough to pick the close button out of the dark. */
+html.dark .nav-toggle[data-nav-open="true"]::after {
+  background: radial-gradient(50% 62% at 50% 42%, rgb(163 230 53 / 0.62), transparent 76%);
+  filter: blur(8px);
+  transform: translateY(-5px) scaleX(1.3);
 }
 
 @layer utilities {

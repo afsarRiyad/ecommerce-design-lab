@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Eye, Heart, Plus, Star } from "lucide-react";
 import { CATEGORY_LABELS, type Product } from "@/data/products";
 import { money, pctOff } from "@/lib/format";
-import { useUI } from "@/lib/store";
+import { useUI, useWishlist } from "@/lib/store";
 
 interface ProductCardProps {
   product: Product;
@@ -16,8 +16,8 @@ interface ProductCardProps {
 export default function ProductCard({ product, dark = false, priority = false }: ProductCardProps) {
   const askConfirm = useUI((s) => s.askConfirm);
   const openQuickView = useUI((s) => s.openQuickView);
-  const wishlist = useUI((s) => s.wishlist);
-  const toggleWishlist = useUI((s) => s.toggleWishlist);
+  const wishlist = useWishlist((s) => s.items);
+  const toggleWishlist = useWishlist((s) => s.toggle);
   const saved = wishlist.includes(product.slug);
   const off = pctOff(product.price, product.wasPrice);
   const rounded = Math.round(product.rating);

@@ -1,10 +1,11 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, RotateCcw, ShieldCheck, Truck } from "lucide-react";
 import { useCallback, useState } from "react";
 import { SPRING_CARD } from "@/lib/motion";
 import Reveal from "@/components/ui/Reveal";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 
 const CARDS = [
   {
@@ -48,7 +49,7 @@ export default function StackCards() {
   }, []);
 
   return (
-    <section className="on-dark bg-green-950 pb-20 pt-12 text-paper sm:pb-28 sm:pt-16" aria-labelledby="services-title">
+    <section className="on-dark bg-green-950 pb-20 pt-6 text-paper sm:pb-28 sm:pt-10" aria-labelledby="services-title">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
         <Reveal className="mb-10 text-center sm:mb-12">
           <h2 id="services-title" className="font-display text-4xl leading-[0.95] tracking-tight sm:text-6xl">

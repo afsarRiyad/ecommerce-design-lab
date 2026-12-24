@@ -6,7 +6,7 @@ import { CheckCircle2, Lock } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getProduct } from "@/data/products";
 import { money, shippingFor } from "@/lib/format";
-import { cartSubtotal, lineUnitPrice, useCart } from "@/lib/store";
+import { cartSubtotal, lineUnitPrice, useCart, useUI } from "@/lib/store";
 
 interface FormState {
   fullName: string;
@@ -65,6 +65,7 @@ function digitsOnly(v: string, max: number) {
 export default function CheckoutPage() {
   const items = useCart((s) => s.items);
   const clear = useCart((s) => s.clear);
+  const hydrated = useUI((s) => s.hydrated);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [summaryError, setSummaryError] = useState("");
@@ -221,6 +222,16 @@ export default function CheckoutPage() {
             Back to home
           </Link>
         </div>
+      </div>
+    );
+  }
+
+  /* ---------- Saved bag still loading (avoid flashing "empty" before localStorage is read) ---------- */
+  if (!hydrated) {
+    return (
+      <div className="mx-auto max-w-3xl px-5 pb-24 pt-32 sm:px-8 sm:pt-40" aria-busy="true">
+        <div className="mx-auto h-10 w-56 rounded-lg skeleton" />
+        <div className="mx-auto mt-6 h-4 w-72 max-w-full rounded skeleton" />
       </div>
     );
   }

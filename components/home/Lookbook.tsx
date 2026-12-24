@@ -23,8 +23,8 @@ const LOOKS: Look[] = [
 ];
 
 /** Master scrub timeline phases, as a share of the section's whole pass through the viewport. */
-const ENTER_END = 0.3;
-const TRAVEL_END = 0.62;
+const ENTER_END = 0.27;
+const TRAVEL_END = 0.69;
 const TRAVEL = TRAVEL_END - ENTER_END;
 const REST_ROT = -8;
 
@@ -46,6 +46,8 @@ interface Cfg {
   driftY: number;
   exitX: number;
   exitY: number;
+  /** Blur reads well on desktop but is a GPU tax on phones, so the mobile config turns it off. */
+  blur: boolean;
 }
 
 const DESKTOP: Cfg = {
@@ -63,6 +65,7 @@ const DESKTOP: Cfg = {
   driftY: 28,
   exitX: 120,
   exitY: 100,
+  blur: true,
 };
 
 const MOBILE: Cfg = {
@@ -80,13 +83,14 @@ const MOBILE: Cfg = {
   driftY: 8,
   exitX: 30,
   exitY: 34,
+  blur: false,
 };
 
 /**
  * Pose for a card d = cardIndex - carouselPosition.
  * d = 0 is the front look; d > 0 waits / enters from the top-left; d < 0 slides out to the bottom-right.
  */
-function trackPose(d: number, dx: number, dy: number) {
+function trackPose(d: number, dx: number, dy: number, blur = true) {
   if (d <= 0) {
     const w = Math.min(1, -d);
     return {
@@ -95,7 +99,7 @@ function trackPose(d: number, dx: number, dy: number) {
       rotation: REST_ROT - 14 * w,
       scale: 1 - 0.26 * w,
       opacity: 1 - w,
-      filter: `blur(${(5 * w).toFixed(2)}px)`,
+      filter: blur && w < 1 ? `blur(${(5 * w).toFixed(2)}px)` : "none",
       zIndex: 20 - Math.round(w * 10),
     };
   }
@@ -106,7 +110,7 @@ function trackPose(d: number, dx: number, dy: number) {
     rotation: REST_ROT - 10 * v,
     scale: 1 - 0.2 * v,
     opacity: d >= 1 ? 0 : Math.max(0, Math.min(1, (1 - v) * 1.6)),
-    filter: `blur(${(4 * v).toFixed(2)}px)`,
+    filter: blur && d < 1 ? `blur(${(4 * v).toFixed(2)}px)` : "none",
     zIndex: 20 - Math.round(v * 10),
   };
 }
@@ -135,19 +139,17 @@ export default function Lookbook() {
   const shadowRef = useRef<HTMLDivElement>(null);
   const stripeRef = useRef<HTMLSpanElement>(null);
   const infoSwapRef = useRef<HTMLDivElement>(null);
-  const catRef = useRef<HTMLParagraphElement>(null);
-  const nameRef = useRef<HTMLHeadingElement>(null);
-  const blurbRef = useRef<HTMLParagraphElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
   const ctaRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   const proxy = useRef({ p: 0 });
-  const trackRef = useRef({ dx: DESKTOP.trackDx, dy: DESKTOP.trackDy });
+  const trackRef = useRef({ dx: DESKTOP.trackDx, dy: DESKTOP.trackDy, blur: DESKTOP.blur });
   const stRef = useRef<ScrollTrigger | null>(null);
   const dirRef = useRef(1);
   const swappedRef = useRef(0);
   const dragX = useRef<number | null>(null);
+  const tiltRef = useRef<HTMLDivElement>(null);
 
   const look = looks[index];
 
@@ -160,11 +162,16 @@ export default function Lookbook() {
 
     const build = (cfg: Cfg) => {
       const cards = cardRefs.current;
-      trackRef.current = { dx: cfg.trackDx, dy: cfg.trackDy };
+      trackRef.current = { dx: cfg.trackDx, dy: cfg.trackDy, blur: cfg.blur };
+      // Every look's description is stacked in the same grid cell (only the active one is visible),
+      // so all looks share one class-based target list and the section never changes height mid-scroll.
+      const cats = Array.from(section.querySelectorAll<HTMLElement>(".lb-cat"));
+      const names = Array.from(section.querySelectorAll<HTMLElement>(".lb-name"));
+      const blurbs = Array.from(section.querySelectorAll<HTMLElement>(".lb-blurb"));
 
       const apply = (p: number) => {
         cards.forEach((el, i) => {
-          if (el) gsap.set(el, trackPose(i - p, cfg.trackDx, cfg.trackDy));
+          if (el) gsap.set(el, trackPose(i - p, cfg.trackDx, cfg.trackDy, cfg.blur));
         });
         const next = Math.min(total - 1, Math.max(0, Math.round(p)));
         setIndex((prev) => {
@@ -184,7 +191,7 @@ export default function Lookbook() {
           trigger: section,
           start: "top bottom",
           end: "bottom top",
-          scrub: 1,
+          scrub: 1.55,
           invalidateOnRefresh: true,
         },
       });
@@ -216,15 +223,15 @@ export default function Lookbook() {
       if (stripeRef.current)
         tl.fromTo(stripeRef.current, { scaleX: 0 }, { scaleX: 1, ease: "power3.out", duration: 0.14 }, 0.14);
 
-      const parts: Array<{ el: Element | null; at: number; x: number; y: number }> = [
-        { el: catRef.current, at: 0.1, x: cfg.textX * 0.8, y: cfg.textY * 0.9 },
-        { el: nameRef.current, at: 0.13, x: cfg.textX, y: cfg.textY },
-        { el: blurbRef.current, at: 0.18, x: cfg.textX * 0.7, y: cfg.textY * 0.8 },
+      const parts: Array<{ els: HTMLElement[]; at: number; x: number; y: number }> = [
+        { els: cats, at: 0.1, x: cfg.textX * 0.8, y: cfg.textY * 0.9 },
+        { els: names, at: 0.13, x: cfg.textX, y: cfg.textY },
+        { els: blurbs, at: 0.18, x: cfg.textX * 0.7, y: cfg.textY * 0.8 },
       ];
       parts.forEach((p) => {
-        if (p.el)
+        if (p.els.length)
           tl.fromTo(
-            p.el,
+            p.els,
             { x: -p.x, y: p.y, skewX: -12, opacity: 0 },
             { x: 0, y: 0, skewX: 0, opacity: 1, ease: "power3.out", duration: 0.14 },
             p.at
@@ -259,7 +266,7 @@ export default function Lookbook() {
         tl.to(outlineRef.current, { x: cfg.outlineTravel, ease: "power2.inOut", duration: TRAVEL }, ENTER_END);
       if (stripeRef.current)
         tl.to(stripeRef.current, { x: cfg.driftX * 2, ease: "power2.inOut", duration: TRAVEL }, ENTER_END);
-      if (nameRef.current) tl.to(nameRef.current, { y: -8, ease: "power2.inOut", duration: TRAVEL }, ENTER_END);
+      if (names.length) tl.to(names, { y: -8, ease: "power2.inOut", duration: TRAVEL }, ENTER_END);
 
       // 3. Exit: card keeps drifting up-left, description and background type leave at other speeds
       const exitDur = 1 - TRAVEL_END;
@@ -273,9 +280,9 @@ export default function Lookbook() {
           TRAVEL_END
         );
       if (outlineRef.current) tl.to(outlineRef.current, { x: cfg.outlineExit, ...ex }, TRAVEL_END);
-      if (catRef.current) tl.to(catRef.current, { x: -24, y: -10, opacity: 0.25, ...ex }, TRAVEL_END);
-      if (nameRef.current) tl.to(nameRef.current, { x: -44, y: -22, ...ex }, TRAVEL_END);
-      if (blurbRef.current) tl.to(blurbRef.current, { x: -36, y: -26, opacity: 0.2, ...ex }, TRAVEL_END);
+      if (cats.length) tl.to(cats, { x: -24, y: -10, opacity: 0.25, ...ex }, TRAVEL_END);
+      if (names.length) tl.to(names, { x: -44, y: -22, ...ex }, TRAVEL_END);
+      if (blurbs.length) tl.to(blurbs, { x: -36, y: -26, opacity: 0.2, ...ex }, TRAVEL_END);
       if (controlsRef.current) tl.to(controlsRef.current, { x: -30, opacity: 0.3, ...ex }, TRAVEL_END);
       if (ctaRef.current) tl.to(ctaRef.current, { x: -40, opacity: 0.3, ...ex }, TRAVEL_END);
 
@@ -293,15 +300,51 @@ export default function Lookbook() {
     return () => mm.revert();
   }, [total]);
 
-  // React can clear inline card styles when it re-renders (index or mode change); put the scrub poses back before paint.
+  // React clears inline styles only when the style prop changes (static → scrub). Index changes don't touch the cards,
+  // so re-applying the poses on every look change was wasted work mid-scroll.
   useIsoLayoutEffect(() => {
     if (mode !== "scrub") return;
     const p = proxy.current.p;
-    const { dx, dy } = trackRef.current;
+    const { dx, dy, blur } = trackRef.current;
     cardRefs.current.forEach((el, i) => {
-      if (el) gsap.set(el, trackPose(i - p, dx, dy));
+      if (el) gsap.set(el, trackPose(i - p, dx, dy, blur));
     });
-  }, [mode, index]);
+  }, [mode]);
+
+  // Cursor-follow lean: the whole carousel column tilts a couple of degrees toward the pointer,
+  // trailing slightly behind it (slow ease) so it reads as weight rather than locked to the mouse.
+  // Lives on its own wrapper so it never fights the scrub timeline's x/y on the card stack.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const section = sectionRef.current;
+    const el = tiltRef.current;
+    if (!section || !el) return;
+    const base = { transformPerspective: 900, transformOrigin: "50% 50%", overwrite: "auto" as const };
+    let frame = 0;
+    const onMove = (e: PointerEvent) => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const r = section.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > window.innerHeight) return;
+        const x = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+        const y = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+        gsap.to(el, { ...base, rotateY: x * 4, rotateX: -y * 3, duration: 0.9, ease: "power2.out" });
+      });
+    };
+    const onLeave = () => {
+      gsap.to(el, { ...base, rotateY: 0, rotateX: 0, duration: 1.1, ease: "power2.out" });
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    section.addEventListener("pointerleave", onLeave);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", onMove);
+      section.removeEventListener("pointerleave", onLeave);
+    };
+  }, []);
 
   // Info swap: a quick diagonal slide + skew, synced with the look photo arriving.
   useEffect(() => {
@@ -368,10 +411,13 @@ export default function Lookbook() {
   };
 
   if (!look) return null;
-  const product = look.product;
 
   return (
-    <section ref={sectionRef} className="relative overflow-x-clip bg-paper" aria-labelledby="lookbook-title">
+    <section
+      ref={sectionRef}
+      className="relative flex min-h-[106svh] items-center overflow-x-clip bg-paper lg:min-h-[100svh]"
+      aria-labelledby="lookbook-title"
+    >
       {/* White backdrop that wipes in with a diagonal slash cut (deep green in dark mode) */}
       <div
         ref={bgRef}
@@ -388,7 +434,7 @@ export default function Lookbook() {
       </div>
 
       <div className="relative z-10 mx-auto w-full max-w-7xl px-5 sm:px-8">
-        <div className="grid items-center gap-8 pb-12 pt-20 sm:pb-16 sm:pt-24 lg:min-h-[84svh] lg:grid-cols-[1.02fr_0.98fr] lg:gap-6 lg:pb-0 lg:pt-0">
+        <div className="grid items-center gap-8 pb-2 pt-4 sm:pb-6 sm:pt-14 lg:min-h-[84svh] lg:grid-cols-[1.02fr_0.98fr] lg:gap-6 lg:pb-0 lg:pt-0">
           {/* Description */}
           <div className="relative order-1 z-20">
             <h2 id="lookbook-title" className="font-display text-4xl leading-[0.95] tracking-tight text-ink sm:text-6xl">
@@ -399,17 +445,24 @@ export default function Lookbook() {
               through the looks.
             </p>
 
-            <div ref={infoSwapRef} className="mt-6">
-              <p ref={catRef} className="font-mono text-sm font-medium text-green-700">
-                {CATEGORY_LABELS[product.category]} · {look.look} · {product.rating.toFixed(1)} ★ from {product.reviews}{" "}
-                reviews
-              </p>
-              <h3 ref={nameRef} className="mt-2 font-display text-4xl leading-[0.95] tracking-tight text-ink sm:text-5xl xl:text-6xl">
-                {product.name}
-              </h3>
-              <p ref={blurbRef} className="mt-3 max-w-md text-[15px] leading-relaxed text-ink/75">
-                {product.blurb}
-              </p>
+            {/* All looks sit in one grid cell so the block is as tall as the longest copy and never resizes mid-scroll. */}
+            <div ref={infoSwapRef} className="mt-6 grid">
+              {looks.map((l, i) => (
+                <div
+                  key={l.slug}
+                  aria-hidden={i !== index || undefined}
+                  className={`col-start-1 row-start-1 ${i === index ? "visible" : "invisible"}`}
+                >
+                  <p className="lb-cat font-mono text-sm font-medium text-green-700">
+                    {CATEGORY_LABELS[l.product.category]} · {l.look} · {l.product.rating.toFixed(1)} ★ from{" "}
+                    {l.product.reviews} reviews
+                  </p>
+                  <h3 className="lb-name mt-2 font-display text-4xl leading-[0.95] tracking-tight text-ink sm:text-5xl xl:text-6xl">
+                    {l.product.name}
+                  </h3>
+                  <p className="lb-blurb mt-3 max-w-md text-[15px] leading-relaxed text-ink/75">{l.product.blurb}</p>
+                </div>
+              ))}
             </div>
 
             <div ref={controlsRef} className="mt-6 flex items-center gap-2">
@@ -447,8 +500,8 @@ export default function Lookbook() {
           </div>
 
           {/* Diagonal carousel */}
-          <div className="relative order-2 z-10 lg:pl-6">
-            <div className="relative mx-auto h-[320px] w-full max-w-[520px] overflow-hidden sm:h-[380px] lg:h-[min(600px,66vh)] lg:max-w-[560px] lg:overflow-visible">
+          <div ref={tiltRef} className="relative order-2 z-10 lg:pl-6">
+            <div className="relative mx-auto h-[340px] w-full max-w-[520px] overflow-hidden sm:h-[380px] lg:h-[min(600px,66vh)] lg:max-w-[560px] lg:overflow-visible">
               <span
                 ref={stripeRef}
                 aria-hidden

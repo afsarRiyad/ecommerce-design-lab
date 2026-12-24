@@ -2,12 +2,13 @@
 
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
+import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { Plus } from "lucide-react";
 import { gsap, MOTION_OK } from "@/lib/gsap";
 import { getProduct } from "@/data/products";
 import { money } from "@/lib/format";
 import { useUI } from "@/lib/store";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 
 const COLORWAYS = [
   { name: "Volt", hex: "#C8F23A", image: "/images/hero-sneaker-volt.png" },
@@ -215,8 +216,8 @@ export default function Hero() {
         </div>
       </div>
 
-      {/* Bottom bar: product + price + add | colorway dots */}
-      <div className="hero-bottom absolute inset-x-4 bottom-[8.5svh] z-30 flex items-end justify-between gap-3 sm:inset-x-8 sm:bottom-[9svh] lg:inset-x-10">
+      {/* Bottom bar: product + price + add | colorway dots. On phones it sits above the AI button so the two never overlap. */}
+      <div className="hero-bottom absolute inset-x-4 bottom-[calc(8.5svh+5.5rem)] z-30 flex items-end justify-between gap-3 sm:inset-x-8 sm:bottom-[9svh] lg:inset-x-10">
         <div className="max-w-[62vw] rounded-2xl border border-ink/10 bg-paper/90 px-4 py-3 backdrop-blur-sm sm:max-w-xs sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
           <p className="font-display text-xl leading-none tracking-wide text-ink sm:text-2xl">
             {PRODUCT?.name ?? "Volt Racer 01"}

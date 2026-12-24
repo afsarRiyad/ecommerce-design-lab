@@ -111,7 +111,7 @@ export default function ThemeToggle({ variant = "icon" }: { variant?: "icon" | "
       onClick={(e) => switchTheme(e.currentTarget)}
       aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
       aria-pressed={dark}
-      className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-green-950/15 text-ink transition-colors hover:border-green-700 hover:text-green-700"
+      className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-green-950/15 text-ink transition-colors hover:border-green-700 hover:text-green-700"
     >
       {dark ? <Sun className="h-[18px] w-[18px]" aria-hidden /> : <Moon className="h-[18px] w-[18px]" aria-hidden />}
     </button>

@@ -3,27 +3,33 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll } from "framer-motion";
-import { Check, Menu, Search, ShoppingBag, Sparkles, X } from "lucide-react";
+import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-motion";
+import { ArrowRight, ArrowUpRight, Check, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { products, type Product } from "@/data/products";
+import { getProduct, products, type Product } from "@/data/products";
 import { money } from "@/lib/format";
-import { SPRING_NAV, SPRING_PANEL } from "@/lib/motion";
 import { cartCount, useCart, useUI } from "@/lib/store";
-import { useBodyLock, useDismiss, useReturnFocus } from "@/lib/useBodyLock";
+import { useDismiss } from "@/lib/useBodyLock";
 import ThemeToggle from "@/components/ui/ThemeToggle";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 
 const LINKS = [
-  { href: "/shop", label: "Shop", primary: true },
-  { href: "/shop?category=men", label: "Men", primary: false },
-  { href: "/shop?category=women", label: "Women", primary: false },
-  { href: "/shop?category=footwear", label: "Footwear", primary: false },
-  { href: "/about", label: "About", primary: true },
+  { href: "/shop", label: "Shop all", note: `${products.length} products` },
+  { href: "/shop?category=men", label: "Men", note: `${products.filter((p) => p.category === "men").length} styles` },
+  { href: "/shop?category=women", label: "Women", note: `${products.filter((p) => p.category === "women").length} styles` },
+  {
+    href: "/shop?category=footwear",
+    label: "Footwear",
+    note: `${products.filter((p) => p.category === "footwear").length} styles`,
+  },
+  { href: "/shop?category=gear", label: "Gear", note: `${products.filter((p) => p.category === "gear").length} styles` },
+  { href: "/wishlist", label: "Wishlist", note: "Saved gear" },
+  { href: "/about", label: "About", note: "Our story" },
 ];
 
-const MENU_LINKS = [...LINKS, { href: "/shop?category=gear", label: "Gear" }];
+const FEATURED = getProduct("volt-racer-01");
 
-const SUGGESTIONS = ["running", "hoodie", "football", "yoga", "sneakers", "strength"];
+const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 function filterProducts(term: string): Product[] {
   const t = term.trim().toLowerCase();
@@ -54,10 +60,10 @@ function BagButton({
       data-cart-trigger
       onClick={onClick}
       aria-label={`Open bag, ${count} ${count === 1 ? "item" : "items"}`}
-      className={`shrink-0 items-center gap-2 rounded-full bg-green-950 pl-4 pr-1.5 text-paper transition hover:bg-green-800 ${className}`}
+      className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-green-950 pl-3.5 pr-1.5 text-paper transition hover:bg-green-800 sm:pl-4 ${className}`}
     >
       <ShoppingBag className="h-[18px] w-[18px]" aria-hidden />
-      <span className="text-sm font-semibold">Bag</span>
+      <span className="hidden text-sm font-semibold sm:inline">Bag</span>
       <motion.span
         key={`${count}-${bump}`}
         initial={{ scale: 0.55 }}
@@ -76,62 +82,86 @@ export default function MorphNav() {
   const pathname = usePathname();
   const count = useCart((s) => cartCount(s.items));
   const bump = useUI((s) => s.bump);
-  const menuOpen = useUI((s) => s.menuOpen);
-  const searchOpen = useUI((s) => s.searchOpen);
-  const setMenu = useUI((s) => s.setMenu);
-  const setSearch = useUI((s) => s.setSearch);
   const openCart = useUI((s) => s.openCart);
   const openAI = useUI((s) => s.openAI);
   const island = useUI((s) => s.island);
 
   const { scrollY } = useScroll();
-  const [big, setBig] = useState(false);
-  const [atBottom, setAtBottom] = useState(false);
-  // On phones the nav floats over the footer at the end of the page, so it fades out when the bottom is reached.
-  const checkBottom = (y: number) => {
-    if (window.innerWidth >= 768) {
-      setAtBottom((prev) => (prev ? false : prev));
-      return;
-    }
-    const remaining = document.documentElement.scrollHeight - window.innerHeight - y;
-    const next = remaining < Math.max(120, window.innerHeight * 0.16);
-    setAtBottom((prev) => (prev === next ? prev : next));
-  };
-  useMotionValueEvent(scrollY, "change", (v) => {
-    const next = v > 90;
-    setBig((prev) => (prev === next ? prev : next));
-    checkBottom(v);
-  });
-  useEffect(() => {
-    const onResize = () => checkBottom(window.scrollY);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
+  const reduce = useReducedMotion();
 
-  const menuRef = useRef<HTMLDivElement>(null);
-  const menuBtnRef = useRef<HTMLButtonElement>(null);
-  const searchPanelRef = useRef<HTMLDivElement>(null);
-  const searchBtnRef = useRef<HTMLButtonElement>(null);
-  const mobileSearchBtnRef = useRef<HTMLButtonElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  // One pill, two states: collapsed (logo, bag, menu) and expanded (search, big links, featured product, kit builder).
+  const [expanded, setExpanded] = useState(false);
+  const [pinned, setPinned] = useState(false);
   const [q, setQ] = useState("");
 
-  const reduce = useReducedMotion();
-  const closeMenu = () => setMenu(false);
-  const closeSearchPanel = () => setSearch(false);
-  useBodyLock(menuOpen);
-  useDismiss(menuRef, closeMenu, menuOpen, [menuBtnRef]);
-  useReturnFocus(menuOpen, menuBtnRef);
-  useDismiss(searchPanelRef, closeSearchPanel, searchOpen, [searchBtnRef, mobileSearchBtnRef]);
-  useReturnFocus(searchOpen, () =>
-    searchBtnRef.current && searchBtnRef.current.offsetParent !== null ? searchBtnRef.current : mobileSearchBtnRef.current
-  );
+  const expandedRef = useRef(expanded);
+  expandedRef.current = expanded;
+  const pinnedRef = useRef(pinned);
+  pinnedRef.current = pinned;
+
+  const panelRef = useRef<HTMLElement>(null);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+
+  const openPanel = (pin: boolean) => {
+    setQ("");
+    setExpanded(true);
+    setPinned(pin);
+  };
+  const closePanel = () => {
+    setExpanded(false);
+    setPinned(false);
+  };
+
+  // The pill stays put at the bottom of the page on phones too; it only needs a cache of
+  // the page metrics so the scroll handler never reads scrollHeight (that forced a layout per frame).
+  const metrics = useRef({ maxScroll: 0 });
+  const lastY = useRef(0);
+  const dirAccum = useRef(0);
 
   useEffect(() => {
-    setMenu(false);
-    setSearch(false);
+    lastY.current = window.scrollY;
+    dirAccum.current = 0;
+    const measure = () => {
+      metrics.current.maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("orientationchange", measure);
+    const ro = new ResizeObserver(measure);
+    ro.observe(document.body);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("orientationchange", measure);
+      ro.disconnect();
+    };
+  }, [pathname]);
+
+  useMotionValueEvent(scrollY, "change", (v) => {
+    const delta = v - lastY.current;
+    lastY.current = v;
+    if (delta !== 0) {
+      if (dirAccum.current === 0 || Math.sign(dirAccum.current) === Math.sign(delta)) dirAccum.current += delta;
+      else dirAccum.current = delta;
+    }
+
+    const atBottom = metrics.current.maxScroll - v < 48;
+
+    // Scroll down → collapse. Scroll up (away from the very top) → expand. Reaching the top or the
+    // very bottom closes an auto-opened panel: the end of the page is where the person wants to
+    // read the footer, not the menu.
+    if ((dirAccum.current > 18 || atBottom) && expandedRef.current) closePanel();
+    else if (dirAccum.current < -28 && !expandedRef.current && v > 120 && !atBottom) openPanel(false);
+    else if (v <= 24 && expandedRef.current && !pinnedRef.current) closePanel();
+  });
+
+  // Clicking the page or pressing Escape folds the panel back into the pill.
+  useDismiss(panelRef, closePanel, expanded, [menuBtnRef]);
+
+  useEffect(() => {
+    setExpanded(false);
+    setPinned(false);
     setQ("");
-  }, [pathname, setMenu, setSearch]);
+  }, [pathname]);
 
   const [islandVisible, setIslandVisible] = useState(false);
   useEffect(() => {
@@ -142,301 +172,147 @@ export default function MorphNav() {
   }, [island]);
 
   const results = useMemo(() => filterProducts(q), [q]);
+  const searching = q.trim().length > 0;
 
-  const goSearch = (term: string, close: () => void) => {
+  const goSearch = (term: string) => {
     const t = term.trim();
     if (!t) return;
-    close();
+    closePanel();
+    setQ("");
     router.push(`/shop?q=${encodeURIComponent(t)}`);
   };
 
-  const isActive = (href: string) => pathname === href;
-  const hideNav = atBottom && !menuOpen && !searchOpen;
+  const onBag = () => {
+    closePanel();
+    openCart();
+  };
+  const onAskAI = () => {
+    closePanel();
+    openAI();
+  };
+  const toggleMenu = () => (expanded ? closePanel() : openPanel(true));
+
+  const morph = reduce ? { duration: 0.01 } : { duration: 0.55, ease: EASE };
+  const bodyMotion = reduce
+    ? { duration: 0.01 }
+    : { height: { duration: 0.5, ease: EASE }, opacity: { duration: 0.25, ease: "easeOut" as const } };
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-2 pt-3 sm:px-4 sm:pt-4">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-3 sm:px-4 sm:pt-4">
       <div className="relative w-full max-w-[1140px]">
         <motion.nav
+          ref={panelRef}
           aria-label="Main"
           initial={false}
           animate={{
-            maxWidth: searchOpen ? 430 : big ? 1120 : 780,
-            paddingLeft: big ? 22 : 8,
-            paddingRight: big ? 18 : 8,
-            paddingTop: big ? 10 : 7,
-            paddingBottom: big ? 10 : 7,
-            gap: big ? 10 : 6,
-            opacity: hideNav ? 0 : 1,
+            maxWidth: expanded ? 1120 : 304,
+            borderRadius: expanded ? 28 : 999,
           }}
-          transition={{ ...SPRING_NAV, opacity: { duration: 0.22, ease: "easeOut" } }}
-          aria-hidden={hideNav || undefined}
-          className={`relative z-20 mx-auto flex w-full items-center rounded-full border border-green-950/10 bg-paper/95 text-ink shadow-[0_14px_40px_-20px_rgba(4,18,11,0.55)] backdrop-blur-sm ${
-            hideNav ? "pointer-events-none" : "pointer-events-auto"
-          }`}
+          transition={morph}
+          className="pointer-events-auto relative z-20 mx-auto w-full border border-green-950/10 bg-paper text-ink shadow-[0_18px_50px_-18px_rgba(4,18,11,0.5)]"
         >
-          {/* ---------- Desktop / tablet ---------- */}
-          <div className="hidden min-w-0 flex-1 items-center md:flex">
-            <motion.span
-              className="shrink-0 origin-left"
-              initial={false}
-              animate={{ scale: big ? 1.08 : 1 }}
-              transition={SPRING_NAV}
-            >
-              <Link
-                href="/"
-                aria-label="APEXFIT home"
-                className="inline-flex items-baseline rounded-full py-2 pl-1 pr-1 font-display text-[22px] leading-none tracking-wide"
-              >
-                APEXFIT<span className="text-green-700">.</span>
-              </Link>
-            </motion.span>
-
-            {/* Links fold away while search is open so the pill collapses around the logo. */}
-            <motion.div
-              initial={false}
-              animate={{ width: searchOpen ? 0 : "auto", opacity: searchOpen ? 0 : 1 }}
-              transition={SPRING_NAV}
-              aria-hidden={searchOpen || undefined}
-              className={`ml-2 overflow-hidden ${searchOpen ? "pointer-events-none" : ""}`}
-            >
-              <ul className="flex items-center gap-0.5">
-                {LINKS.map((link) => {
-                  const active = isActive(link.href);
-                  return (
-                    <li key={link.href} className={link.primary ? "block" : "hidden lg:block"}>
-                      <Link
-                        href={link.href}
-                        aria-current={active ? "page" : undefined}
-                        className={`inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full px-3 text-sm transition ${
-                          active
-                            ? "bg-green-950/[0.06] font-semibold text-green-700"
-                            : "text-ink/80 hover:bg-green-950/5 hover:text-ink"
-                        }`}
-                      >
-                        {link.label}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </motion.div>
-
-            <button
-              ref={searchBtnRef}
-              type="button"
-              aria-label={searchOpen ? "Close search" : "Search products"}
-              aria-expanded={searchOpen}
-              onClick={() => setSearch(!searchOpen)}
-              className="ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full bg-green-950/[0.06] text-ink transition hover:bg-green-950/10"
-            >
-              {searchOpen ? <X className="h-5 w-5" aria-hidden /> : <Search className="h-5 w-5" aria-hidden />}
-            </button>
-
-            <button
-              type="button"
-              onClick={openAI}
-              className="ml-1 inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-green-950/15 px-4 text-sm font-semibold text-ink transition hover:border-green-700 hover:bg-lime/40"
-            >
-              <Sparkles className="h-4 w-4 text-green-700" aria-hidden />
-              Ask AI
-            </button>
-
-            <motion.span
-              initial={false}
-              animate={{ width: searchOpen ? 0 : "auto", opacity: searchOpen ? 0 : 1, marginLeft: searchOpen ? 0 : 4 }}
-              transition={SPRING_NAV}
-              aria-hidden={searchOpen || undefined}
-              className={`inline-flex shrink-0 items-center overflow-hidden ${searchOpen ? "pointer-events-none" : ""}`}
-            >
-              <ThemeToggle />
-            </motion.span>
-            <BagButton count={count} bump={bump} onClick={openCart} className="ml-1 inline-flex h-11" />
-          </div>
-
-          {/* ---------- Mobile ---------- */}
-          <div className="flex w-full items-center md:hidden">
+          {/* Top row: identical in both states, so the pill never jumps while it grows */}
+          <div className="flex items-center gap-1.5 px-2 py-[7px]">
             <Link
               href="/"
+              onClick={closePanel}
               aria-label="APEXFIT home"
-              className="inline-flex items-baseline rounded-full px-1.5 py-2 font-display text-[21px] leading-none tracking-wide"
+              className="mr-auto inline-flex shrink-0 items-baseline whitespace-nowrap rounded-full px-1.5 py-2 font-display text-[21px] leading-none tracking-wide"
             >
               APEXFIT<span className="text-green-700">.</span>
             </Link>
-            <div className="ml-auto flex items-center gap-1">
-              <button
-                ref={mobileSearchBtnRef}
-                type="button"
-                aria-label={searchOpen ? "Close search" : "Search products"}
-                aria-expanded={searchOpen}
-                onClick={() => setSearch(!searchOpen)}
-                className="grid h-11 w-11 place-items-center rounded-full bg-green-950/[0.06] text-ink transition hover:bg-green-950/10"
-              >
-                {searchOpen ? <X className="h-5 w-5" aria-hidden /> : <Search className="h-5 w-5" aria-hidden />}
-              </button>
-              <BagButton count={count} bump={bump} onClick={openCart} className="inline-flex h-11" />
-              <button
-                ref={menuBtnRef}
-                type="button"
-                aria-label={menuOpen ? "Close menu" : "Open menu"}
-                aria-expanded={menuOpen}
-                onClick={() => setMenu(!menuOpen)}
-                className="grid h-11 w-11 place-items-center rounded-full text-ink hover:bg-green-950/5"
-              >
-                {menuOpen ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
-              </button>
-            </div>
+            <BagButton count={count} bump={bump} onClick={onBag} className="h-11" />
+            <button
+              ref={menuBtnRef}
+              data-nav-toggle=""
+              type="button"
+              onClick={toggleMenu}
+              aria-expanded={expanded}
+              aria-controls="nav-panel"
+              aria-label={expanded ? "Close menu" : "Open menu"}
+              className={`nav-toggle relative grid h-11 w-11 shrink-0 place-items-center rounded-full border transition-colors ${
+                expanded
+                  ? "border-green-950/25 bg-green-950/[0.06] text-ink"
+                  : "border-green-950/15 text-ink hover:border-green-700 hover:text-green-700"
+              }`}
+              data-nav-open={expanded ? "true" : "false"}
+            >
+              {expanded ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
+            </button>
           </div>
-        </motion.nav>
 
-        {/* ---------- Mobile menu: full-screen sheet that opens in a circle from the menu button ---------- */}
-        <AnimatePresence>
-          {menuOpen && (
-            <motion.div
-              ref={menuRef}
-              key="mobile-menu"
-              initial={{ clipPath: "circle(0% at calc(100% - 40px) 46px)" }}
-              animate={{ clipPath: "circle(150% at calc(100% - 40px) 46px)" }}
-              exit={{ clipPath: "circle(0% at calc(100% - 40px) 46px)" }}
-              transition={reduce ? { duration: 0.01 } : { duration: 0.6, ease: [0.76, 0, 0.24, 1] }}
-              className="pointer-events-auto fixed inset-0 z-10 flex flex-col overflow-y-auto bg-green-950 px-6 pb-10 pt-28 text-paper md:hidden"
-            >
-              <nav aria-label="Menu" className="flex flex-col">
-                {MENU_LINKS.map((link, i) => (
-                  <motion.div
-                    key={link.href}
-                    initial={reduce ? { opacity: 0 } : { opacity: 0, y: 34 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={
-                      reduce ? { duration: 0.01 } : { delay: 0.18 + i * 0.05, duration: 0.5, ease: [0.22, 1, 0.36, 1] }
-                    }
-                  >
-                    <Link
-                      href={link.href}
-                      onClick={() => setMenu(false)}
-                      className="group flex items-baseline gap-4 border-b border-paper/10 py-3.5"
-                    >
-                      <span className="font-mono text-xs text-lime">0{i + 1}</span>
-                      <span className="font-display text-[2.5rem] uppercase leading-none tracking-tight transition-colors group-hover:text-lime">
-                        {link.label}
-                      </span>
-                    </Link>
-                  </motion.div>
-                ))}
-              </nav>
-              <motion.div
-                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={
-                  reduce ? { duration: 0.01 } : { delay: 0.18 + MENU_LINKS.length * 0.05, duration: 0.5, ease: [0.22, 1, 0.36, 1] }
-                }
-                className="mt-8 flex flex-col gap-3"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenu(false);
-                    openAI();
+          {/* Panel body: grows from 0 to auto so the pill visibly unfolds */}
+          <motion.div
+            id="nav-panel"
+            initial={false}
+            animate={{ height: expanded ? "auto" : 0, opacity: expanded ? 1 : 0 }}
+            transition={bodyMotion}
+            aria-hidden={!expanded}
+            inert={!expanded}
+            className="overflow-hidden"
+          >
+            <div className="max-h-[calc(100svh-5.5rem)] overflow-y-auto border-t border-green-950/10 px-4 pb-4 pt-4 sm:px-6 sm:pb-5">
+              {/* Search + theme toggle share one control height and hairline style */}
+              <div className="flex items-center gap-2">
+                <form
+                  role="search"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    goSearch(q);
                   }}
-                  className="flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-lime px-5 text-sm font-semibold text-green-950 transition-colors hover:bg-[#b9e22e]"
+                  className="relative min-w-0 flex-1 md:max-w-[420px]"
                 >
-                  <Sparkles className="h-4 w-4" aria-hidden />
-                  Ask AI to build a kit
-                </button>
-                <ThemeToggle variant="row" />
-              </motion.div>
-              <p className="mt-auto pt-10 font-mono text-xs text-paper/55">Free shipping over $75 · 30-day returns</p>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* ---------- Search panel: drops from the top under the nav ---------- */}
-        <AnimatePresence>
-          {searchOpen && (
-            <motion.div
-              ref={searchPanelRef}
-              initial={{ y: "-100%" }}
-              animate={{ y: "0%" }}
-              exit={{ y: "-100%" }}
-              transition={SPRING_PANEL}
-              className="pointer-events-auto fixed inset-x-0 top-0 z-10 rounded-b-3xl border-b border-lime/20 bg-green-950 pb-4 pt-[84px] text-paper shadow-[0_28px_70px_-24px_rgba(4,18,11,0.75)] sm:pt-[92px]"
-            >
-              <div className="mx-auto w-full max-w-5xl px-4 sm:px-6">
-              <form
-                role="search"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  goSearch(q, () => setQ(""));
-                }}
-                className="flex flex-wrap items-center gap-2 sm:flex-nowrap"
-              >
-                <label htmlFor="nav-search" className="sr-only">
-                  Search products
-                </label>
-                <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+                  <label htmlFor="nav-search" className="sr-only">
+                    Search products
+                  </label>
+                  <Search
+                    className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink/50"
+                    aria-hidden
+                  />
                   <input
                     id="nav-search"
-                    ref={searchInputRef}
-                    autoFocus
                     value={q}
                     onChange={(e) => setQ(e.target.value)}
                     type="text"
                     inputMode="search"
                     autoComplete="off"
-                    placeholder="Search shoes, hoodies, running gear..."
-                    className="h-[52px] w-full rounded-full border border-lime/70 bg-green-900/70 px-5 text-[15px] text-paper placeholder:text-paper/60"
+                    placeholder="Search gear…"
+                    className="h-11 w-full rounded-full border border-green-950/15 bg-transparent pl-11 pr-12 text-sm text-ink"
                   />
-                </div>
-                <button
-                  type="submit"
-                  className="h-[52px] flex-1 rounded-full bg-lime px-6 text-sm font-semibold text-green-950 transition-colors hover:bg-paper sm:flex-none"
-                >
-                  Search
-                </button>
-                <button
-                  type="button"
-                  onClick={closeSearchPanel}
-                  className="h-[52px] flex-1 rounded-full border border-paper/25 px-6 text-sm font-semibold text-paper transition-colors hover:border-lime hover:text-lime sm:flex-none"
-                >
-                  Close
-                </button>
-              </form>
-              {q.trim().length === 0 ? (
-                <div className="mt-3 flex flex-wrap items-center gap-2 px-1 pb-1">
-                  <span className="sr-only">Suggested searches</span>
-                  {SUGGESTIONS.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => {
-                        setQ(s);
-                        searchInputRef.current?.focus();
-                      }}
-                      className="rounded-full border border-paper/20 px-3.5 py-1.5 text-xs text-paper/80 transition-colors hover:border-lime hover:text-lime"
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="mt-3 border-t border-paper/10 pt-2">
+                  <button
+                    type="submit"
+                    aria-label="Search"
+                    disabled={!searching}
+                    className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-green-950 text-paper transition hover:bg-green-800 disabled:cursor-default disabled:opacity-30"
+                  >
+                    <ArrowRight className="h-4 w-4" aria-hidden />
+                  </button>
+                </form>
+                <span className="ml-auto">
+                  <ThemeToggle />
+                </span>
+              </div>
+
+              {searching ? (
+                <div className="mt-4 md:mt-5">
                   {results.length === 0 ? (
-                    <p className="px-3 py-3 text-sm text-paper/70">
+                    <p className="px-1 py-3 text-sm text-ink/70">
                       No matches for “{q.trim()}”. Press Enter to search the shop.
                     </p>
                   ) : (
-                    <ul className="divide-y divide-paper/10">
+                    <ul className="divide-y divide-ink/10">
                       {results.map((p) => (
                         <li key={p.slug}>
                           <Link
                             href={`/product/${p.slug}`}
-                            onClick={() => setQ("")}
-                            className="flex min-h-[56px] items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-paper/10"
+                            onClick={closePanel}
+                            className="flex min-h-[56px] items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-green-950/5"
                           >
                             <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-[#E6E8DF]">
                               <Image src={p.image} alt="" fill sizes="44px" className="object-cover" />
                             </span>
-                            <span className="min-w-0 flex-1 text-sm font-medium leading-snug text-paper">{p.name}</span>
-                            <span className="shrink-0 font-mono text-sm font-semibold text-paper">{money(p.price)}</span>
+                            <span className="min-w-0 flex-1 text-sm font-medium leading-snug text-ink">{p.name}</span>
+                            <span className="shrink-0 font-mono text-sm font-semibold text-ink">{money(p.price)}</span>
                           </Link>
                         </li>
                       ))}
@@ -444,17 +320,109 @@ export default function MorphNav() {
                   )}
                   <button
                     type="button"
-                    onClick={() => goSearch(q, () => setQ(""))}
-                    className="mt-1 flex min-h-[44px] w-full items-center justify-center rounded-xl bg-lime px-3 text-sm font-semibold text-green-950 transition-colors hover:bg-paper"
+                    onClick={() => goSearch(q)}
+                    className="mt-2 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-green-950 px-4 text-sm font-semibold text-paper transition-colors hover:bg-green-800"
                   >
                     See all results for “{q.trim()}”
+                    <ArrowRight className="h-4 w-4" aria-hidden />
                   </button>
                 </div>
+              ) : (
+                <div className="mt-4 grid gap-5 md:mt-5 lg:grid-cols-[1.08fr_0.92fr] lg:gap-8">
+                  {/* Left: category links as display type + the kit builder entry */}
+                  <div className="min-w-0">
+                    <nav aria-label="Categories" className="flex flex-col">
+                      {LINKS.map((link, i) => (
+                        <Link
+                          key={link.href}
+                          href={link.href}
+                          onClick={closePanel}
+                          className="group flex items-center gap-3 border-b border-green-950/10 py-2 sm:py-2.5"
+                        >
+                          <span className="w-5 shrink-0 font-mono text-[11px] text-ink/40">0{i + 1}</span>
+                          <span
+                            aria-hidden
+                            className="h-2 w-2 shrink-0 scale-0 rounded-full bg-lime transition-transform duration-300 ease-out group-hover:scale-100"
+                          />
+                          <span className="font-display text-[1.75rem] uppercase leading-[0.9] tracking-tight text-ink transition-transform duration-300 ease-out group-hover:translate-x-1 sm:text-[2.35rem]">
+                            {link.label}
+                          </span>
+                          <span className="ml-auto hidden shrink-0 font-mono text-[11px] text-ink/45 sm:block">
+                            {link.note}
+                          </span>
+                        </Link>
+                      ))}
+                    </nav>
+
+                    {/* Kit builder: a prompt preview instead of a sparkle pill */}
+                    <button
+                      type="button"
+                      onClick={onAskAI}
+                      className="group mt-4 flex w-full items-center gap-3.5 rounded-2xl border border-green-950/10 bg-green-950/[0.04] p-3 text-left transition-colors hover:border-green-700 hover:bg-lime/35"
+                    >
+                      <span
+                        aria-hidden
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-green-950 font-display text-[15px] tracking-[0.08em] text-lime"
+                      >
+                        AI
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-green-700">
+                          Kit builder
+                        </span>
+                        <span className="mt-0.5 line-clamp-2 text-[13px] font-medium leading-snug text-ink sm:text-sm">
+                          “Running kit under $200” — it picks the gear
+                        </span>
+                      </span>
+                      <ArrowUpRight
+                        className="h-5 w-5 shrink-0 text-ink/50 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink"
+                        aria-hidden
+                      />
+                    </button>
+                  </div>
+
+                  {/* Right: featured product */}
+                  {FEATURED && (
+                    <Link
+                      href={`/product/${FEATURED.slug}`}
+                      onClick={closePanel}
+                      className="group flex items-center gap-3 self-start rounded-2xl border border-green-950/10 bg-[#E9EBE3] p-2.5 transition-colors hover:border-green-700 sm:block sm:p-0"
+                    >
+                      <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl sm:aspect-[16/10] sm:h-auto sm:w-full sm:rounded-none">
+                        <Image
+                          src={FEATURED.image}
+                          alt={FEATURED.name}
+                          fill
+                          sizes="(min-width: 1024px) 480px, 96px"
+                          className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                        />
+                        <span className="absolute left-2.5 top-2.5 hidden rounded-full bg-green-950/90 px-2.5 py-1 text-xs font-medium text-paper sm:inline-block">
+                          {FEATURED.badge ?? "Featured"}
+                        </span>
+                      </div>
+                      <div className="flex min-w-0 flex-1 items-center justify-between gap-3 sm:px-4 sm:py-3.5">
+                        <div className="min-w-0">
+                          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-green-700">
+                            Featured
+                          </p>
+                          <p className="mt-0.5 truncate font-display text-lg leading-none tracking-wide text-ink sm:text-xl">
+                            {FEATURED.name}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="font-mono text-sm font-semibold text-ink">{money(FEATURED.price)}</p>
+                          {FEATURED.wasPrice && (
+                            <p className="font-mono text-xs text-ink/50 line-through">{money(FEATURED.wasPrice)}</p>
+                          )}
+                        </div>
+                      </div>
+                    </Link>
+                  )}
+                </div>
               )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+          </motion.div>
+        </motion.nav>
 
         {/* ---------- "Added to cart" island pop ---------- */}
         <div className="pointer-events-none absolute inset-x-0 top-full z-10 flex justify-center">
