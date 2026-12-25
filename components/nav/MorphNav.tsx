@@ -4,11 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-motion";
-import { ArrowRight, ArrowUpRight, Check, Menu, Search, ShoppingBag, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getProduct, products, type Product } from "@/data/products";
 import { money } from "@/lib/format";
-import { cartCount, useCart, useUI } from "@/lib/store";
+import { cartCount, useCart, useUI, useWishlist } from "@/lib/store";
 import { useDismiss } from "@/lib/useBodyLock";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import { useReducedMotion } from "@/lib/useReducedMotion";
@@ -81,6 +81,7 @@ export default function MorphNav() {
   const router = useRouter();
   const pathname = usePathname();
   const count = useCart((s) => cartCount(s.items));
+  const savedCount = useWishlist((s) => s.items.length);
   const bump = useUI((s) => s.bump);
   const openCart = useUI((s) => s.openCart);
   const openAI = useUI((s) => s.openAI);
@@ -91,30 +92,27 @@ export default function MorphNav() {
 
   // One pill, two states: collapsed (logo, bag, menu) and expanded (search, big links, featured product, kit builder).
   const [expanded, setExpanded] = useState(false);
-  const [pinned, setPinned] = useState(false);
   const [q, setQ] = useState("");
+  const [relaxed, setRelaxed] = useState(false);
 
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;
-  const pinnedRef = useRef(pinned);
-  pinnedRef.current = pinned;
+  const relaxedRef = useRef(relaxed);
+  relaxedRef.current = relaxed;
 
   const panelRef = useRef<HTMLElement>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
 
-  const openPanel = (pin: boolean) => {
+  const openPanel = () => {
     setQ("");
     setExpanded(true);
-    setPinned(pin);
   };
   const closePanel = () => {
     setExpanded(false);
-    setPinned(false);
   };
 
-  // The pill stays put at the bottom of the page on phones too; it only needs a cache of
-  // the page metrics so the scroll handler never reads scrollHeight (that forced a layout per frame).
-  const metrics = useRef({ maxScroll: 0 });
+  // Cached page metrics so the scroll handler never reads scrollHeight (that forced a layout per frame).
+  const metrics = useRef({ maxScroll: 0, wide: true });
   const lastY = useRef(0);
   const dirAccum = useRef(0);
 
@@ -122,16 +120,47 @@ export default function MorphNav() {
     lastY.current = window.scrollY;
     dirAccum.current = 0;
     const measure = () => {
-      metrics.current.maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      // Touch devices never resize the pill on scroll; only mouse/trackpad devices from 768px up do.
+      const wide = window.innerWidth >= 768 && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+      metrics.current = {
+        maxScroll: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+        wide,
+      };
+      // Phones: the pill never resizes on scroll, so no layout work runs during touch scrolling.
+      if (!wide && relaxedRef.current) {
+        relaxedRef.current = false;
+        setRelaxed(false);
+      }
+      // The panel content keeps the expanded panel's width while the pill animates open. Measured from
+      // the container, so the scrollbar width is already excluded (100vw includes it on Windows).
+      const nav = panelRef.current;
+      const host = nav?.parentElement;
+      if (nav && host) nav.style.setProperty("--nav-open-w", `${Math.max(0, Math.min(host.clientWidth, 1120) - 2)}px`);
     };
     measure();
-    window.addEventListener("resize", measure);
-    window.addEventListener("orientationchange", measure);
-    const ro = new ResizeObserver(measure);
+
+    const viewport = { w: window.innerWidth, h: window.innerHeight };
+    const onResize = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      // Mobile browser bars hide/show while finger scrolling and fire height-only resizes. Ignore them
+      // on touch devices: measuring here would force a layout and style write on every scroll frame.
+      if (window.matchMedia("(pointer: coarse)").matches && w === viewport.w) {
+        metrics.current.maxScroll = Math.max(0, metrics.current.maxScroll + (viewport.h - h));
+        viewport.h = h;
+        return;
+      }
+      viewport.w = w;
+      viewport.h = h;
+      measure();
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const ro = new ResizeObserver(onResize);
     ro.observe(document.body);
     return () => {
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("orientationchange", measure);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
       ro.disconnect();
     };
   }, [pathname]);
@@ -144,23 +173,36 @@ export default function MorphNav() {
       else dirAccum.current = delta;
     }
 
-    const atBottom = metrics.current.maxScroll - v < 48;
+    const { maxScroll, wide } = metrics.current;
+    const atBottom = maxScroll - v < 48;
 
-    // Scroll down → collapse. Scroll up (away from the very top) → expand. Reaching the top or the
-    // very bottom closes an auto-opened panel: the end of the page is where the person wants to
-    // read the footer, not the menu.
+    // Scrolling down or reaching the footer folds an open menu away. Scrolling never opens it.
     if ((dirAccum.current > 18 || atBottom) && expandedRef.current) closePanel();
-    else if (dirAccum.current < -28 && !expandedRef.current && v > 120 && !atBottom) openPanel(false);
-    else if (v <= 24 && expandedRef.current && !pinnedRef.current) closePanel();
+
+    // Tablets and desktop: away from the top the collapsed pill widens slightly. Hysteresis stops
+    // flicker near the threshold. Phones keep one fixed size while scrolling.
+    if (!wide) return;
+    if (!relaxedRef.current && v > 48) {
+      relaxedRef.current = true;
+      setRelaxed(true);
+    } else if (relaxedRef.current && v < 12) {
+      relaxedRef.current = false;
+      setRelaxed(false);
+    }
   });
 
-  // Clicking the page or pressing Escape folds the panel back into the pill.
+  // Clicking outside or pressing Escape folds the panel back into the pill.
   useDismiss(panelRef, closePanel, expanded, [menuBtnRef]);
 
   useEffect(() => {
     setExpanded(false);
-    setPinned(false);
     setQ("");
+    const on =
+      window.innerWidth >= 768 &&
+      window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
+      window.scrollY > 48;
+    relaxedRef.current = on;
+    setRelaxed(on);
   }, [pathname]);
 
   const [islandVisible, setIslandVisible] = useState(false);
@@ -190,22 +232,23 @@ export default function MorphNav() {
     closePanel();
     openAI();
   };
-  const toggleMenu = () => (expanded ? closePanel() : openPanel(true));
+  const toggleMenu = () => (expanded ? closePanel() : openPanel());
 
+  // Click morph: pill width + corner radius ease together while the body unfolds.
   const morph = reduce ? { duration: 0.01 } : { duration: 0.55, ease: EASE };
   const bodyMotion = reduce
     ? { duration: 0.01 }
     : { height: { duration: 0.5, ease: EASE }, opacity: { duration: 0.25, ease: "easeOut" as const } };
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-3 sm:px-4 sm:pt-4">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] sm:px-4 sm:pt-4">
       <div className="relative w-full max-w-[1140px]">
         <motion.nav
           ref={panelRef}
           aria-label="Main"
           initial={false}
           animate={{
-            maxWidth: expanded ? 1120 : 304,
+            maxWidth: expanded ? 1120 : relaxed ? 352 : 304,
             borderRadius: expanded ? 28 : 999,
           }}
           transition={morph}
@@ -251,7 +294,7 @@ export default function MorphNav() {
             inert={!expanded}
             className="overflow-hidden"
           >
-            <div className="max-h-[calc(100svh-5.5rem)] overflow-y-auto border-t border-green-950/10 px-4 pb-4 pt-4 sm:px-6 sm:pb-5">
+            <div className="nav-panel-body max-h-[calc(100svh-5.5rem)] overflow-y-auto border-t border-green-950/10 px-4 pb-4 pt-4 sm:px-6 sm:pb-5">
               {/* Search + theme toggle share one control height and hairline style */}
               <div className="flex items-center gap-2">
                 <form
@@ -288,7 +331,24 @@ export default function MorphNav() {
                     <ArrowRight className="h-4 w-4" aria-hidden />
                   </button>
                 </form>
-                <span className="ml-auto">
+                <span className="ml-auto flex items-center gap-2">
+                  <Link
+                    href="/wishlist"
+                    onClick={closePanel}
+                    aria-label={`Wishlist, ${savedCount} ${savedCount === 1 ? "item" : "items"} saved`}
+                    className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-full border transition-colors ${
+                      pathname === "/wishlist"
+                        ? "border-green-700 bg-lime text-green-950"
+                        : "border-green-950/15 text-ink hover:border-green-700 hover:text-green-700"
+                    }`}
+                  >
+                    <Heart className={`h-[18px] w-[18px] ${savedCount > 0 ? "fill-current" : ""}`} aria-hidden />
+                    {savedCount > 0 && (
+                      <span className="pointer-events-none absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-green-950 px-1 font-mono text-[10px] font-bold leading-none text-lime ring-2 ring-paper">
+                        {savedCount}
+                      </span>
+                    )}
+                  </Link>
                   <ThemeToggle />
                 </span>
               </div>

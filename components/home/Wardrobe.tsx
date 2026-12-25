@@ -38,7 +38,7 @@ export default function Wardrobe() {
           trigger: cabinet,
           start: "top 84%",
           end: "top 30%",
-          scrub: 0.8,
+          scrub: 0.35,
           invalidateOnRefresh: true,
         },
         defaults: { ease: "none" },

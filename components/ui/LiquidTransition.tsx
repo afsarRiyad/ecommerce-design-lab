@@ -25,9 +25,7 @@ function titleFor(path: string): string {
 const DARK = "#072217"; // green-900
 const MINT = "#D9F6E6";
 const LIME = "#C8F23A";
-const PAPER = "#F4F5EF";
 const GREEN_800 = "#0B3322";
-const GREEN_950 = "#04120B";
 
 /**
  * One continuous spiral "snake" path: it starts at the centre, curls outward 2.45 turns, and ends with a straight
@@ -35,7 +33,7 @@ const GREEN_950 = "#04120B";
  * when fully drawn, the coils overlap and cover the whole screen. The same path is used for the exit: the tail cap
  * advances from the centre along the coils and out through the bottom-right corner, draining the liquid as one stream.
  */
-function spiralPath(w: number, h: number): string {
+function spiralPath(w: number, h: number): { d: string; pts: [number, number][] } {
   const cx = w / 2;
   const cy = h / 2;
   const diag = Math.hypot(w, h);
@@ -44,7 +42,8 @@ function spiralPath(w: number, h: number): string {
   const a0 = a1 - turns * Math.PI * 2;
   const R = diag * 0.6;
   const r0 = Math.max(w, h) * 0.02;
-  const N = 150;
+  // Fewer samples than before: still smooth for this thick stroke, but far less SVG to repaint each frame.
+  const N = 72;
   const pts: [number, number][] = [];
   for (let i = 0; i <= N; i++) {
     const t = i / N;
@@ -58,7 +57,7 @@ function spiralPath(w: number, h: number): string {
   const ux = Math.cos(a1);
   const uy = Math.sin(a1);
   const [ex, ey] = pts[N];
-  const steps = 16;
+  const steps = 8;
   for (let i = 1; i <= steps; i++) {
     const extra = diag * 0.5 * (i / steps);
     pts.push([ex + ux * extra, ey + uy * extra]);
@@ -75,7 +74,7 @@ function spiralPath(w: number, h: number): string {
       p2[1] - (p3[1] - p1[1]) / 6
     )} ${f(p2[0])} ${f(p2[1])}`;
   }
-  return d;
+  return { d, pts };
 }
 
 const TransitionCtx = createContext<{ start: (href: string) => void }>({ start: () => {} });
@@ -104,10 +103,8 @@ export default function LiquidTransition({ children }: { children: ReactNode }) 
   const svgRef = useRef<SVGSVGElement>(null);
   const gradDarkRef = useRef<SVGLinearGradientElement>(null);
   const gradMintRef = useRef<SVGLinearGradientElement>(null);
-  const shadowRef = useRef<SVGPathElement>(null);
   const rimRef = useRef<SVGPathElement>(null);
   const bodyRef = useRef<SVGPathElement>(null);
-  const glossRef = useRef<SVGPathElement>(null);
   const headRef = useRef<SVGCircleElement>(null);
   const titleRef = useRef<HTMLDivElement>(null);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
@@ -160,14 +157,14 @@ export default function LiquidTransition({ children }: { children: ReactNode }) 
     driver.apply();
 
     const tl = gsap.timeline({ onComplete: finish });
-    if (title) tl.to(title, { y: -28, opacity: 0, duration: 0.14, ease: "power2.in" }, 0);
-    tl.to(driver.set, { q: 1, duration: 0.95, ease: "power2.inOut", onUpdate: driver.apply }, 0);
+    if (title) tl.to(title, { y: -28, opacity: 0, duration: 0.12, ease: "power2.in" }, 0);
+    tl.to(driver.set, { q: 1, duration: 0.62, ease: "power2.inOut", onUpdate: driver.apply }, 0);
     p.out = tl;
     // Never leave the screen covered if the out animation stalls (hidden tab, low power).
     p.timers.push(
       window.setTimeout(() => {
         if (pending.current === p) finish();
-      }, 1400)
+      }, 1000)
     );
   }, [finish]);
 
@@ -206,11 +203,11 @@ export default function LiquidTransition({ children }: { children: ReactNode }) 
         p.timers.push(
           window.setTimeout(() => {
             if (pending.current === p) playOut();
-          }, 1500)
+          }, 1200)
         );
       };
       // Safety: push even if the intro animation cannot run (paused rAF).
-      p.timers.push(window.setTimeout(go, reduced ? 280 : 1400));
+      p.timers.push(window.setTimeout(go, reduced ? 280 : 1000));
 
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -219,13 +216,11 @@ export default function LiquidTransition({ children }: { children: ReactNode }) 
           const svg = svgRef.current;
           const gradDark = gradDarkRef.current;
           const gradMint = gradMintRef.current;
-          const shadow = shadowRef.current;
           const rim = rimRef.current;
           const body = bodyRef.current;
-          const gloss = glossRef.current;
           const head = headRef.current;
           const title = titleRef.current;
-          if (!overlay || !svg || !gradDark || !gradMint || !shadow || !rim || !body || !gloss || !head || !title) return;
+          if (!overlay || !svg || !gradDark || !gradMint || !rim || !body || !head || !title) return;
 
           if (reduced) {
             gsap.set(svg, { display: "none" });
@@ -255,20 +250,30 @@ export default function LiquidTransition({ children }: { children: ReactNode }) 
             g.setAttribute("x2", String(w));
             g.setAttribute("y2", String(h));
           }
-          shadow.setAttribute("stroke", isMint ? GREEN_800 : GREEN_950);
           rim.setAttribute("stroke", isMint ? GREEN_800 : LIME);
           body.setAttribute("stroke", isMint ? "url(#liqBodyMint)" : "url(#liqBodyDark)");
-          gloss.setAttribute("stroke", isMint ? PAPER : MINT);
-          gloss.setAttribute("stroke-opacity", isMint ? "0.85" : "0.42");
           head.setAttribute("fill", isMint ? "url(#liqHeadMint)" : "url(#liqHeadDark)");
 
-          const d = spiralPath(w, h);
-          for (const path of [shadow, rim, body, gloss]) {
+          const { d, pts } = spiralPath(w, h);
+          for (const path of [rim, body]) {
             path.setAttribute("d", d);
             path.style.strokeDasharray = "1 1";
             path.style.strokeDashoffset = "1";
           }
-          const total = body.getTotalLength();
+          // Head position comes from the sampled points, so no per-frame getPointAtLength() layout read.
+          const cum = [0];
+          for (let i = 1; i < pts.length; i++) {
+            cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+          }
+          const totalLen = cum[cum.length - 1] || 1;
+          const pointAt = (t: number) => {
+            const target = t * totalLen;
+            let i = 1;
+            while (i < cum.length - 1 && cum[i] < target) i++;
+            const seg = cum[i] - cum[i - 1] || 1;
+            const k = (target - cum[i - 1]) / seg;
+            return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k] as const;
+          };
 
           const driver: Driver = {
             set: { p: 0, q: 0, out: false },
@@ -277,23 +282,17 @@ export default function LiquidTransition({ children }: { children: ReactNode }) 
               // Enter: draw on from the head, swelling. Exit: the tail cap lifts along the same path, thinning out.
               const W = s.out ? wEnd * (1 - 0.32 * s.q) : wStart + (wEnd - wStart) * s.p;
               const off = s.out ? String(-s.q) : String(1 - s.p);
-              const widths: [SVGPathElement, number][] = [
-                [shadow, W + 14],
-                [rim, W],
-                [body, W * 0.82],
-                [gloss, W * 0.16],
-              ];
-              for (const [el, sw] of widths) {
-                el.style.strokeDashoffset = off;
-                el.setAttribute("stroke-width", sw.toFixed(1));
-              }
+              rim.style.strokeDashoffset = off;
+              body.style.strokeDashoffset = off;
+              rim.setAttribute("stroke-width", W.toFixed(1));
+              body.setAttribute("stroke-width", (W * 0.82).toFixed(1));
               if (s.out) {
                 head.style.opacity = "0";
               } else {
                 head.style.opacity = s.p > 0.002 ? "1" : "0";
-                const pt = body.getPointAtLength(total * Math.min(1, Math.max(0.0005, s.p)));
-                head.setAttribute("cx", pt.x.toFixed(1));
-                head.setAttribute("cy", pt.y.toFixed(1));
+                const [hx, hy] = pointAt(Math.min(1, Math.max(0.0005, s.p)));
+                head.setAttribute("cx", hx.toFixed(1));
+                head.setAttribute("cy", hy.toFixed(1));
                 head.setAttribute("r", (W * 0.62).toFixed(1));
               }
             },
@@ -306,12 +305,12 @@ export default function LiquidTransition({ children }: { children: ReactNode }) 
           gsap.set(title, { opacity: 0, y: 26 });
 
           // The snake spirals out from the centre, swelling as it wraps the whole viewport, until it covers it.
-          const dur = 1.05;
+          const dur = 0.72;
           tlRef.current = gsap
             .timeline({ onComplete: go })
             .to(driver.set, { p: 1, duration: dur, ease: "power2.inOut", onUpdate: driver.apply }, 0)
             .fromTo(svg, { rotation: -22 }, { rotation: 0, duration: dur, ease: "power2.out" }, 0)
-            .to(title, { y: 0, opacity: 1, duration: 0.26, ease: "power2.out" }, dur * 0.74);
+            .to(title, { y: 0, opacity: 1, duration: 0.2, ease: "power2.out" }, dur * 0.74);
         });
       });
     },
@@ -380,7 +379,7 @@ export default function LiquidTransition({ children }: { children: ReactNode }) 
     <TransitionCtx.Provider value={{ start }}>
       {children}
       <div ref={overlayRef} aria-hidden="true" style={{ display: "none" }} className="fixed inset-0 z-[90] overflow-hidden">
-        {/* The liquid snake: one soft shadow, a lime rim, a shaded body, a glossy spine and a bright head. */}
+        {/* The liquid snake: a lime rim, a shaded body and a bright head. */}
         <svg
           ref={svgRef}
           aria-hidden
@@ -413,18 +412,6 @@ export default function LiquidTransition({ children }: { children: ReactNode }) 
               <stop offset="1" stopColor="#C8F23A" stopOpacity="0" />
             </radialGradient>
           </defs>
-          <g transform="translate(10 16)">
-            <path
-              ref={shadowRef}
-              fill="none"
-              stroke={GREEN_950}
-              strokeOpacity="0.3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              pathLength={1}
-              style={{ filter: "blur(10px)" }}
-            />
-          </g>
           <path
             ref={rimRef}
             fill="none"
@@ -437,15 +424,6 @@ export default function LiquidTransition({ children }: { children: ReactNode }) 
             ref={bodyRef}
             fill="none"
             stroke="url(#liqBodyDark)"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            pathLength={1}
-          />
-          <path
-            ref={glossRef}
-            fill="none"
-            stroke={MINT}
-            strokeOpacity="0.42"
             strokeLinecap="round"
             strokeLinejoin="round"
             pathLength={1}

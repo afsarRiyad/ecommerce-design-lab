@@ -27,11 +27,14 @@ html.dark {
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    /* No rubber-band bounce or pull-to-refresh: it drags the fixed navbar while finger scrolling. */
+    overscroll-behavior-y: none;
   }
   body {
     background: rgb(var(--green-950));
     color: rgb(var(--ink));
     overflow-x: clip;
+    overscroll-behavior-y: none;
   }
   ::selection {
     background: rgb(var(--lime));
@@ -191,6 +194,13 @@ html.dark .nav-toggle[data-nav-open="true"]::after {
   transform: translateY(-5px) scaleX(1.3);
 }
 
+/* Nav panel body keeps its final layout width while the pill animates open, so the content
+   does not wrap mid-morph and the bottom edge does not jump. The width is set from JS
+   (--nav-open-w); the fallback only covers the first paint. */
+.nav-panel-body {
+  width: var(--nav-open-w, calc(100vw - 26px));
+}
+
 @layer utilities {
   .outline-type {
     color: transparent;
@@ -307,6 +317,7 @@ html.dark .nav-toggle[data-nav-open="true"]::after {
   transform-origin: 50% 0%;
   animation: sway var(--sway, 3.8s) ease-in-out infinite alternate;
   animation-delay: var(--sway-delay, 0s);
+  will-change: transform;
 }
 /* Set by a ScrollTrigger when the cabinet scrolls out of view. */
 .sway-paused .garment-sway {

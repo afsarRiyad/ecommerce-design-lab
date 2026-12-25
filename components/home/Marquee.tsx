@@ -2,13 +2,16 @@
 
 import { useEffect, useRef } from "react";
 import { gsap, MOTION_OK, ScrollTrigger } from "@/lib/gsap";
+import { products } from "@/data/products";
+import { pctOff } from "@/lib/format";
+
+const MAX_OFF = products.reduce((max, p) => Math.max(max, pctOff(p.price, p.wasPrice) ?? 0), 0);
 
 const ITEMS = [
+  MAX_OFF > 0 ? `Hot deal — up to ${MAX_OFF}% off` : "Hot deal this week",
   "Free shipping over $75",
-  "30-day free returns",
-  "2-year gear warranty",
+  "New drop — Volt Racer 01",
   "48-hour dispatch",
-  "Real gear. Real prices.",
 ];
 
 export default function Marquee() {
@@ -71,23 +74,29 @@ export default function Marquee() {
       {ITEMS.map((text, i) => (
         <span key={text} className="flex items-center">
           <span
-            className={`px-5 font-display text-[clamp(1.7rem,4.4vw,3.4rem)] uppercase leading-none tracking-wide sm:px-7 ${
-              i % 2 === 1 ? "outline-type-dark" : "text-paper"
+            className={`px-3 font-display text-[clamp(1rem,2.3vw,1.4rem)] uppercase leading-none tracking-[0.08em] sm:px-5 ${
+              i === 0 ? "text-lime" : "text-paper"
             }`}
           >
             {text}
           </span>
-          <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-lime" />
+          <span aria-hidden className="flex h-2.5 w-2.5 shrink-0 items-center justify-center sm:h-3 sm:w-3">
+            <svg viewBox="0 0 12 12" className="h-full w-full text-lime" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M1.5 1.5l9 9M10.5 1.5l-9 9" />
+            </svg>
+          </span>
         </span>
       ))}
     </div>
   );
 
   return (
-    <section aria-label="Store perks" className="overflow-hidden border-y border-lime/20 bg-green-900 py-4 sm:py-5">
-      <div ref={trackRef} className="flex w-max will-change-transform" aria-hidden>
-        {group}
-        {group}
+    <section aria-label="Store announcements" className="relative overflow-hidden border-y border-lime/25 bg-green-950">
+      <div className="relative py-2 sm:py-2.5">
+        <div ref={trackRef} className="flex w-max will-change-transform" aria-hidden>
+          {group}
+          {group}
+        </div>
       </div>
     </section>
   );

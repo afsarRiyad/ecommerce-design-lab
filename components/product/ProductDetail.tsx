@@ -3,10 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { Plus, Star, Truck, Undo2 } from "lucide-react";
+import { Heart, Plus, Star, Truck, Undo2 } from "lucide-react";
 import { CATEGORY_LABELS, type Product } from "@/data/products";
 import { money, pctOff } from "@/lib/format";
-import { MAX_QTY, useUI } from "@/lib/store";
+import { MAX_QTY, useUI, useWishlist } from "@/lib/store";
 import ProductCard from "@/components/product/ProductCard";
 import QtyStepper from "@/components/cart/QtyStepper";
 import Reveal from "@/components/ui/Reveal";
@@ -18,6 +18,9 @@ interface ProductDetailProps {
 
 export default function ProductDetail({ product, related }: ProductDetailProps) {
   const askConfirm = useUI((s) => s.askConfirm);
+  const wishlist = useWishlist((s) => s.items);
+  const toggleWishlist = useWishlist((s) => s.toggle);
+  const saved = wishlist.includes(product.slug);
   const [color, setColor] = useState<string | undefined>(
     product.colors.length === 1 ? product.colors[0].name : undefined
   );
@@ -207,6 +210,20 @@ export default function ProductDetail({ product, related }: ProductDetailProps) 
             >
               <Plus className="h-4 w-4" aria-hidden />
               Add to bag
+            </button>
+            <button
+              type="button"
+              aria-label={saved ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
+              aria-pressed={saved}
+              onClick={() => toggleWishlist(product.slug)}
+              className={`inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border px-6 text-sm font-semibold transition-colors ${
+                saved
+                  ? "border-green-700 bg-lime text-green-950"
+                  : "border-ink/15 bg-transparent text-ink hover:border-ink/40 hover:bg-lime/40"
+              }`}
+            >
+              <Heart className={`h-4 w-4 ${saved ? "fill-green-950" : ""}`} aria-hidden />
+              {saved ? "Saved" : "Wishlist"}
             </button>
           </div>
           <p className="mt-3 text-sm text-ink/70">

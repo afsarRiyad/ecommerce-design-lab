@@ -65,7 +65,7 @@ function Tile({ tile }: { tile: Tile }) {
       className="group flex h-full w-full flex-col overflow-hidden rounded-lg ring-1 ring-ink/10 transition-shadow duration-300 hover:shadow-[0_22px_44px_-28px_rgba(4,18,11,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700"
     >
       <div className="arena-media relative isolate min-h-0 w-full flex-1 overflow-hidden">
-        <div data-arena-parallax className="absolute inset-x-0 -inset-y-[6%]">
+        <div data-arena-parallax className="absolute inset-x-0 -inset-y-[6%] will-change-transform">
           <div className="absolute inset-5 sm:inset-6">
             <Image
               src={tile.image}

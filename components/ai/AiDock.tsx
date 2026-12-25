@@ -1,12 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { ArrowUp, RotateCcw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { getProduct } from "@/data/products";
 import { money } from "@/lib/format";
-import { SPRING_PANEL } from "@/lib/motion";
 import { suggestLocal, type AiItem } from "@/lib/ai-local";
 import { useUI } from "@/lib/store";
 import { useDismiss } from "@/lib/useBodyLock";
@@ -27,6 +26,8 @@ const QUICK = [
   "Football kit under $120",
   "Yoga set under $100",
 ];
+
+const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 /** Recompute the kit from catalog prices only; drop anything that would break the budget. */
 function fitKit(items: AiItem[], budget: number) {
@@ -50,7 +51,27 @@ export default function AiDock() {
   const closeAI = useUI((s) => s.closeAI);
   const askConfirm = useUI((s) => s.askConfirm);
   const reduce = useReducedMotion();
-  const spring = reduce ? { duration: 0.01 } : SPRING_PANEL;
+
+  // Viewport size + safe-area inset, so the box can morph from the 56px button to the panel with numbers.
+  const [vp, setVp] = useState<{ w: number; h: number; safeBottom: number } | null>(null);
+  useEffect(() => {
+    const measure = () => {
+      const probe = document.createElement("div");
+      probe.style.cssText =
+        "position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none";
+      document.body.appendChild(probe);
+      const safeBottom = probe.getBoundingClientRect().height;
+      probe.remove();
+      setVp({ w: window.innerWidth, h: window.innerHeight, safeBottom });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("orientationchange", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("orientationchange", measure);
+    };
+  }, []);
 
   const panelRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -74,9 +95,9 @@ export default function AiDock() {
     const desktop = window.matchMedia("(min-width: 640px)").matches;
     const t = window.setTimeout(() => {
       if (desktop) inputRef.current?.focus({ preventScroll: true });
-    }, 340);
+    }, reduce ? 20 : 180);
     return () => window.clearTimeout(t);
-  }, [open]);
+  }, [open, reduce]);
 
   useEffect(() => {
     if (!open) return;
@@ -141,68 +162,85 @@ export default function AiDock() {
     setBusy(false);
   };
 
+  // Collapsed: 56px circle at the bottom-right. Open: 430px panel on desktop, a floating sheet on phones.
+  const desktop = (vp?.w ?? 1024) >= 640;
+  const safeBottom = vp?.safeBottom ?? 0;
+  const openBox = desktop
+    ? { right: 20, bottom: 20, width: 430, height: Math.max(320, Math.min(640, (vp?.h ?? 800) - 40)), radius: 28 }
+    : {
+        right: 12,
+        bottom: safeBottom + 16,
+        width: Math.max(56, (vp?.w ?? 390) - 24),
+        height: Math.round((vp?.h ?? 800) * 0.54),
+        radius: 28,
+      };
+  const shutBox = {
+    right: desktop ? 20 : 16,
+    bottom: desktop ? 20 : safeBottom + 24,
+    width: 56,
+    height: 56,
+    radius: 9999,
+  };
+  const box = open ? openBox : shutBox;
+  const morph = reduce ? { duration: 0.01 } : { duration: 0.55, ease: EASE };
+
   return (
-    <>
-      <AnimatePresence>
-        {!open && (
-          <motion.button
-            key="ai-fab"
-            data-ai-fab=""
-            layoutId="ai-morph"
-            type="button"
-            onClick={openAI}
-            aria-label="Open the AI kit builder"
-            aria-haspopup="dialog"
-            transition={spring}
-            style={{ borderRadius: 9999 }}
-            whileHover={reduce ? undefined : { scale: 1.06 }}
-            whileTap={reduce ? undefined : { scale: 0.95 }}
-            className="pointer-events-auto fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] right-4 z-[70] grid h-14 w-14 place-items-center bg-lime text-green-950 shadow-[0_16px_36px_-12px_rgba(4,18,11,0.55)] sm:bottom-5 sm:right-5"
-          >
-            <motion.span layoutId="ai-spark" transition={spring} className="grid place-items-center">
-              <span aria-hidden className="font-display text-[17px] leading-none tracking-[0.08em]">
-                AI
-              </span>
-            </motion.span>
-          </motion.button>
-        )}
-      </AnimatePresence>
+    <motion.div
+      ref={panelRef}
+      initial={false}
+      animate={{
+        right: box.right,
+        bottom: box.bottom,
+        width: box.width,
+        height: box.height,
+        borderRadius: box.radius,
+      }}
+      transition={morph}
+      className="pointer-events-auto fixed z-[70] overflow-hidden bg-lime text-green-950 shadow-[0_24px_60px_-20px_rgba(4,18,11,0.65)]"
+    >
+      <button
+        data-ai-fab=""
+        type="button"
+        onClick={openAI}
+        aria-label="Open the AI kit builder"
+        aria-haspopup="dialog"
+        tabIndex={open ? -1 : 0}
+        className={`absolute inset-0 grid h-full w-full place-items-center rounded-full transition-opacity duration-200 ${
+          open ? "pointer-events-none opacity-0" : "opacity-100 active:scale-95"
+        }`}
+      >
+        <span aria-hidden className="font-display text-[17px] leading-none tracking-[0.08em]">
+          AI
+        </span>
+      </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            key="ai-panel"
-            ref={panelRef}
-            layoutId="ai-morph"
-            role="dialog"
-            aria-label="AI kit builder"
-            transition={spring}
-            style={{ borderRadius: 28 }}
-            // Phones: a bottom sheet that covers about half the screen, so the page stays readable
-            // behind it. Desktop keeps the floating 430px panel in the corner.
-            className="on-dark pointer-events-auto fixed inset-x-0 bottom-0 z-[70] flex h-[54svh] w-full flex-col overflow-hidden bg-lime text-paper shadow-[0_-20px_60px_-20px_rgba(4,18,11,0.65)] sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[min(640px,calc(100svh-2.5rem))] sm:w-[430px] sm:rounded-[28px] sm:shadow-[0_30px_80px_-20px_rgba(4,18,11,0.65)]"
-          >
-            <motion.div
-              aria-hidden
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1, transition: { duration: reduce ? 0 : 0.22, delay: reduce ? 0 : 0.1 } }}
-              exit={{ opacity: 0, transition: { duration: reduce ? 0 : 0.1 } }}
-              className="absolute inset-0 bg-green-900"
-            />
-
-            <div className="relative z-10 flex h-full min-h-0 flex-col">
-              {/* Grab handle: phone-only cue that this is a sheet you can dismiss */}
-              <div aria-hidden className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-paper/30 sm:hidden" />
+      {/* Content keeps the open size, so it never reflows while the box grows; it just fades in. */}
+      <motion.div
+        role="dialog"
+        aria-label="AI kit builder"
+        aria-hidden={!open}
+        inert={!open}
+        initial={false}
+        animate={{ opacity: open ? 1 : 0 }}
+        transition={{
+          duration: reduce ? 0.01 : open ? 0.25 : 0.16,
+          delay: reduce ? 0 : open ? 0.1 : 0,
+          ease: "easeOut",
+        }}
+        style={{ width: openBox.width, height: openBox.height }}
+        className={`on-dark absolute bottom-0 right-0 overflow-hidden bg-green-900 text-paper ${
+          open ? "" : "pointer-events-none"
+        }`}
+      >
+        <div className="relative z-10 flex h-full min-h-0 flex-col">
+          {/* Grab handle: phone-only cue that this is a sheet you can dismiss */}
+          <div aria-hidden className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-paper/30 sm:hidden" />
               <div className="flex shrink-0 items-start gap-3 border-b border-paper/10 px-4 py-3 sm:py-4">
-                <motion.span
-                  layoutId="ai-spark"
-                  transition={spring}
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lime text-green-950"
-                >
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lime text-green-950">
                   <span aria-hidden className="font-display text-[15px] leading-none tracking-[0.08em]">
                     AI
                   </span>
-                </motion.span>
+                </span>
                 <div className="min-w-0 flex-1">
                   <p className="font-display text-lg leading-none tracking-wide sm:text-xl">Kit builder</p>
                   <p className="mt-1 hidden text-sm text-paper/80 sm:block">
@@ -395,8 +433,6 @@ export default function AiDock() {
               </div>
             </div>
           </motion.div>
-        )}
-      </AnimatePresence>
-    </>
+    </motion.div>
   );
 }

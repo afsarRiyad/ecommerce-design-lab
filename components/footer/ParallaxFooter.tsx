@@ -40,11 +40,43 @@ const COLUMNS: Array<{ title: string; links: FooterLink[] }> = [
 ];
 
 const SOCIALS = [
-  { short: "IG", label: "APEXFIT on Instagram", href: "https://instagram.com" },
-  { short: "TT", label: "APEXFIT on TikTok", href: "https://tiktok.com" },
-  { short: "YT", label: "APEXFIT on YouTube", href: "https://youtube.com" },
-  { short: "X", label: "APEXFIT on X", href: "https://x.com" },
-];
+  { icon: "instagram", label: "APEXFIT on Instagram", href: "https://instagram.com" },
+  { icon: "tiktok", label: "APEXFIT on TikTok", href: "https://tiktok.com" },
+  { icon: "youtube", label: "APEXFIT on YouTube", href: "https://youtube.com" },
+  { icon: "x", label: "APEXFIT on X", href: "https://x.com" },
+] as const;
+
+function SocialIcon({ icon }: { icon: (typeof SOCIALS)[number]["icon"] }) {
+  const cls = "h-[18px] w-[18px]";
+  if (icon === "instagram") {
+    return (
+      <svg viewBox="0 0 24 24" className={cls} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="3" y="3" width="18" height="18" rx="5" />
+        <circle cx="12" cy="12" r="4" />
+        <circle cx="17.4" cy="6.6" r="0.9" fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
+  if (icon === "tiktok") {
+    return (
+      <svg viewBox="0 0 24 24" className={cls} fill="currentColor" aria-hidden>
+        <path d="M16.6 5.82A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 1 1-1.84-2.48V9.77a5.76 5.76 0 1 0 4.93 5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3a4.25 4.25 0 0 1-3.24-1.48Z" />
+      </svg>
+    );
+  }
+  if (icon === "youtube") {
+    return (
+      <svg viewBox="0 0 24 24" className={cls} fill="currentColor" aria-hidden>
+        <path d="M23 7.5a3 3 0 0 0-2.1-2.1C19 4.9 12 4.9 12 4.9s-7 0-8.9.5A3 3 0 0 0 1 7.5 31 31 0 0 0 .5 12 31 31 0 0 0 1 16.5a3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 23.5 12 31 31 0 0 0 23 7.5ZM9.75 15.02V8.98L15.5 12l-5.75 3.02Z" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" className={cls} fill="currentColor" aria-hidden>
+      <path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-6.4L6.4 22H3.3l7.3-8.3L.8 2h6.4l4.4 5.9L18.9 2Zm-1.1 18h1.7L7 3.9H5.2L17.8 20Z" />
+    </svg>
+  );
+}
 
 export default function ParallaxFooter() {
   const footerRef = useRef<HTMLElement>(null);
@@ -67,7 +99,7 @@ export default function ParallaxFooter() {
           trigger: sentinel,
           start: "top bottom",
           end: () => `top bottom-=${footer.offsetHeight}`,
-          scrub: 0.6,
+          scrub: 0.3,
           invalidateOnRefresh: true,
         },
       });
@@ -97,7 +129,7 @@ export default function ParallaxFooter() {
       <div
         ref={glowRef}
         aria-hidden
-        className="pointer-events-none absolute -right-24 -top-24 h-[380px] w-[380px] rounded-full bg-lime/20 blur-[120px]"
+        className="pointer-events-none absolute -right-24 -top-24 h-[460px] w-[460px] rounded-full bg-[radial-gradient(closest-side,rgba(200,242,58,0.2),rgba(200,242,58,0))] will-change-transform"
       />
       <div
         ref={grainRef}
@@ -114,7 +146,7 @@ export default function ParallaxFooter() {
       />
 
       <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col px-5 pb-4 pt-8 sm:px-8 sm:pt-12 lg:pb-5 lg:pt-10">
-        <div ref={innerRef} className="flex flex-1 flex-col gap-7 sm:gap-8 lg:flex-row lg:justify-between lg:gap-12">
+        <div ref={innerRef} className="flex flex-1 flex-col gap-7 will-change-transform sm:gap-8 lg:flex-row lg:justify-between lg:gap-12">
           <div className="max-w-sm">
             <p className="font-display text-lg leading-none tracking-[0.32em]">
               APEXFIT<span className="text-lime">.</span>
@@ -160,15 +192,15 @@ export default function ParallaxFooter() {
             </form>
             <ul className="mt-4 flex items-center gap-2">
               {SOCIALS.map((s) => (
-                <li key={s.short}>
+                <li key={s.icon}>
                   <a
                     href={s.href}
                     target="_blank"
                     rel="noreferrer"
                     aria-label={s.label}
-                    className="grid h-9 w-9 place-items-center rounded-full border border-paper/20 font-mono text-[11px] text-paper/80 transition hover:border-lime hover:text-lime"
+                    className="grid h-9 w-9 place-items-center rounded-full border border-paper/20 text-paper/80 transition hover:border-lime hover:text-lime"
                   >
-                    {s.short}
+                    <SocialIcon icon={s.icon} />
                   </a>
                 </li>
               ))}
@@ -203,7 +235,7 @@ export default function ParallaxFooter() {
           <span
             ref={wordRef}
             aria-hidden
-            className="inline-block select-none whitespace-nowrap font-display text-[clamp(60px,10vw,152px)] leading-[0.82] outline-type-lime"
+            className="inline-block select-none whitespace-nowrap font-display text-[clamp(60px,10vw,152px)] leading-[0.82] outline-type-lime will-change-transform"
           >
             APEXFIT
           </span>

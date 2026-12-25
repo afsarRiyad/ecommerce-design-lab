@@ -70,7 +70,7 @@ export default function Hero() {
           start: "top top",
           end: "+=130%",
           pin: true,
-          scrub: 1,
+          scrub: 0.35,
           anticipatePin: 1,
           invalidateOnRefresh: true,
           onToggle: (self) => {
@@ -122,7 +122,7 @@ export default function Hero() {
       <div
         ref={giantRef}
         aria-hidden
-        className="pointer-events-none absolute inset-0 flex items-center justify-center"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center will-change-transform"
       >
         <span className="select-none whitespace-nowrap font-display text-[21.5vw] leading-none tracking-tight outline-type">
           GEAR UP
@@ -134,14 +134,14 @@ export default function Hero() {
         aria-hidden
         className="pointer-events-none absolute left-1/2 top-[56%] z-0 h-[70vw] w-[70vw] max-h-[480px] max-w-[480px] min-h-[230px] min-w-[230px] -translate-x-1/2 -translate-y-1/2 sm:left-[61%] sm:top-[52%] sm:h-[40vw] sm:w-[40vw]"
       >
-        <div ref={circleRef} className="hero-circle h-full w-full rounded-full bg-lime" />
+        <div ref={circleRef} className="hero-circle h-full w-full rounded-full bg-lime will-change-transform" />
       </div>
 
       {/* Headline */}
       <h1 className="absolute left-5 top-[13svh] z-20 max-w-[92vw] text-ink sm:left-8 sm:top-[19svh] md:left-10">
         <span
           ref={head1Ref}
-          className="block font-display text-[clamp(2.9rem,8.6vw,7.6rem)] uppercase leading-[0.9] tracking-tight"
+          className="block font-display text-[clamp(2.9rem,8.6vw,7.6rem)] uppercase leading-[0.9] tracking-tight will-change-transform"
         >
           <span className="word-reveal">
             <span style={{ ["--d" as string]: "0.06s" }}>Light</span>
@@ -152,7 +152,7 @@ export default function Hero() {
         </span>
         <span
           ref={head2Ref}
-          className="mt-1 block font-serif text-[clamp(3.3rem,9.6vw,8.4rem)] font-normal italic leading-[0.95] tracking-normal text-green-800"
+          className="mt-1 block font-serif text-[clamp(3.3rem,9.6vw,8.4rem)] font-normal italic leading-[0.95] tracking-normal text-green-800 will-change-transform"
         >
           <span className="word-reveal">
             <span style={{ ["--d" as string]: "0.32s" }}>your</span>
@@ -168,7 +168,7 @@ export default function Hero() {
         ref={calloutRef}
         className="absolute right-4 top-[9.5svh] z-30 flex items-center gap-2 sm:right-[8%] sm:top-[24%] sm:gap-3"
       >
-        <span className="rounded-full border border-ink/10 bg-paper/90 px-3 py-1.5 font-mono text-[11px] font-medium text-ink backdrop-blur-sm sm:text-xs">
+        <span className="rounded-full border border-ink/10 bg-paper/95 px-3 py-1.5 font-mono text-[11px] font-medium text-ink sm:text-xs">
           228 g / Knit upper
         </span>
         <span aria-hidden className="hidden h-px w-14 bg-ink/45 sm:block" />
@@ -211,14 +211,14 @@ export default function Hero() {
           <div
             ref={shadowRef}
             aria-hidden
-            className="absolute bottom-[1%] left-1/2 h-[5%] w-[56%] -translate-x-1/2 rounded-[100%] bg-green-950/30 blur-lg"
+            className="absolute bottom-[1%] left-1/2 h-[5%] w-[56%] -translate-x-1/2 rounded-[100%] bg-[radial-gradient(closest-side,rgba(4,18,11,0.34),rgba(4,18,11,0))]"
           />
         </div>
       </div>
 
       {/* Bottom bar: product + price + add | colorway dots. On phones it sits above the AI button so the two never overlap. */}
       <div className="hero-bottom absolute inset-x-4 bottom-[calc(8.5svh+5.5rem)] z-30 flex items-end justify-between gap-3 sm:inset-x-8 sm:bottom-[9svh] lg:inset-x-10">
-        <div className="max-w-[62vw] rounded-2xl border border-ink/10 bg-paper/90 px-4 py-3 backdrop-blur-sm sm:max-w-xs sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+        <div className="max-w-[62vw] rounded-2xl border border-ink/10 bg-paper/95 px-4 py-3 sm:max-w-xs sm:border-0 sm:bg-transparent sm:p-0">
           <p className="font-display text-xl leading-none tracking-wide text-ink sm:text-2xl">
             {PRODUCT?.name ?? "Volt Racer 01"}
           </p>
@@ -247,7 +247,7 @@ export default function Hero() {
         </div>
 
         <div className="flex flex-col items-end gap-1.5">
-          <span className="rounded-full bg-paper/85 px-2.5 py-1 text-xs font-medium text-ink/80 backdrop-blur-sm">
+          <span className="rounded-full bg-paper/95 px-2.5 py-1 text-xs font-medium text-ink/80">
             Colorway: <span className="font-semibold text-ink">{colorway.name}</span>
           </span>
           <div className="flex items-center gap-1" role="group" aria-label="Choose colorway">

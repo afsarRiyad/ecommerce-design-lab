@@ -46,8 +46,6 @@ interface Cfg {
   driftY: number;
   exitX: number;
   exitY: number;
-  /** Blur reads well on desktop but is a GPU tax on phones, so the mobile config turns it off. */
-  blur: boolean;
 }
 
 const DESKTOP: Cfg = {
@@ -65,7 +63,6 @@ const DESKTOP: Cfg = {
   driftY: 28,
   exitX: 120,
   exitY: 100,
-  blur: true,
 };
 
 const MOBILE: Cfg = {
@@ -83,14 +80,13 @@ const MOBILE: Cfg = {
   driftY: 8,
   exitX: 30,
   exitY: 34,
-  blur: false,
 };
 
 /**
  * Pose for a card d = cardIndex - carouselPosition.
  * d = 0 is the front look; d > 0 waits / enters from the top-left; d < 0 slides out to the bottom-right.
  */
-function trackPose(d: number, dx: number, dy: number, blur = true) {
+function trackPose(d: number, dx: number, dy: number) {
   if (d <= 0) {
     const w = Math.min(1, -d);
     return {
@@ -99,7 +95,6 @@ function trackPose(d: number, dx: number, dy: number, blur = true) {
       rotation: REST_ROT - 14 * w,
       scale: 1 - 0.26 * w,
       opacity: 1 - w,
-      filter: blur && w < 1 ? `blur(${(5 * w).toFixed(2)}px)` : "none",
       zIndex: 20 - Math.round(w * 10),
     };
   }
@@ -110,7 +105,6 @@ function trackPose(d: number, dx: number, dy: number, blur = true) {
     rotation: REST_ROT - 10 * v,
     scale: 1 - 0.2 * v,
     opacity: d >= 1 ? 0 : Math.max(0, Math.min(1, (1 - v) * 1.6)),
-    filter: blur && d < 1 ? `blur(${(4 * v).toFixed(2)}px)` : "none",
     zIndex: 20 - Math.round(v * 10),
   };
 }
@@ -144,7 +138,7 @@ export default function Lookbook() {
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   const proxy = useRef({ p: 0 });
-  const trackRef = useRef({ dx: DESKTOP.trackDx, dy: DESKTOP.trackDy, blur: DESKTOP.blur });
+  const trackRef = useRef({ dx: DESKTOP.trackDx, dy: DESKTOP.trackDy });
   const stRef = useRef<ScrollTrigger | null>(null);
   const dirRef = useRef(1);
   const swappedRef = useRef(0);
@@ -162,7 +156,7 @@ export default function Lookbook() {
 
     const build = (cfg: Cfg) => {
       const cards = cardRefs.current;
-      trackRef.current = { dx: cfg.trackDx, dy: cfg.trackDy, blur: cfg.blur };
+      trackRef.current = { dx: cfg.trackDx, dy: cfg.trackDy };
       // Every look's description is stacked in the same grid cell (only the active one is visible),
       // so all looks share one class-based target list and the section never changes height mid-scroll.
       const cats = Array.from(section.querySelectorAll<HTMLElement>(".lb-cat"));
@@ -171,7 +165,7 @@ export default function Lookbook() {
 
       const apply = (p: number) => {
         cards.forEach((el, i) => {
-          if (el) gsap.set(el, trackPose(i - p, cfg.trackDx, cfg.trackDy, cfg.blur));
+          if (el) gsap.set(el, trackPose(i - p, cfg.trackDx, cfg.trackDy));
         });
         const next = Math.min(total - 1, Math.max(0, Math.round(p)));
         setIndex((prev) => {
@@ -191,7 +185,7 @@ export default function Lookbook() {
           trigger: section,
           start: "top bottom",
           end: "bottom top",
-          scrub: 1.55,
+          scrub: 0.7,
           invalidateOnRefresh: true,
         },
       });
@@ -305,9 +299,9 @@ export default function Lookbook() {
   useIsoLayoutEffect(() => {
     if (mode !== "scrub") return;
     const p = proxy.current.p;
-    const { dx, dy, blur } = trackRef.current;
+    const { dx, dy } = trackRef.current;
     cardRefs.current.forEach((el, i) => {
-      if (el) gsap.set(el, trackPose(i - p, dx, dy, blur));
+      if (el) gsap.set(el, trackPose(i - p, dx, dy));
     });
   }, [mode]);
 
@@ -415,7 +409,7 @@ export default function Lookbook() {
   return (
     <section
       ref={sectionRef}
-      className="relative flex min-h-[106svh] items-center overflow-x-clip bg-paper lg:min-h-[100svh]"
+      className="relative flex min-h-[124svh] items-center overflow-x-clip bg-paper lg:min-h-[118svh]"
       aria-labelledby="lookbook-title"
     >
       {/* White backdrop that wipes in with a diagonal slash cut (deep green in dark mode) */}
@@ -428,7 +422,7 @@ export default function Lookbook() {
       <div
         ref={outlineRef}
         aria-hidden
-        className="pointer-events-none absolute left-0 top-[8%] z-[1] select-none whitespace-nowrap font-display text-[clamp(4.6rem,21vw,19rem)] leading-none tracking-tight outline-type"
+        className="pointer-events-none absolute left-0 top-[8%] z-[1] select-none whitespace-nowrap font-display text-[clamp(4.6rem,21vw,19rem)] leading-none tracking-tight outline-type will-change-transform"
       >
         LOOKBOOK
       </div>
@@ -510,7 +504,7 @@ export default function Lookbook() {
               <div
                 ref={shadowRef}
                 aria-hidden
-                className="pointer-events-none absolute bottom-[3%] left-[22%] h-[9%] w-[56%] rounded-[50%] bg-green-950/30 blur-[28px]"
+                className="pointer-events-none absolute bottom-[3%] left-[22%] h-[14%] w-[62%] bg-[radial-gradient(closest-side,rgba(4,18,11,0.32),rgba(4,18,11,0))]"
               />
               <div
                 ref={driftRef}
@@ -524,7 +518,7 @@ export default function Lookbook() {
                 onPointerCancel={() => {
                   dragX.current = null;
                 }}
-                className="relative z-10 h-full w-full touch-pan-y select-none outline-offset-8"
+                className="relative z-10 h-full w-full touch-pan-y select-none outline-offset-8 will-change-transform"
               >
                 {looks.map((l, i) => (
                   <div key={l.slug} aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center">
